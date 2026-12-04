@@ -16,7 +16,7 @@ Vite + TypeScript client that runs as a Telegram Mini App.
 ## Setup
 
 Requirements: [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 for
-you) and `make`.
+you), `make`, and `jq` (used by the Claude Code format hook in `.claude/`).
 
 ```sh
 cd backend && uv sync                # creates backend/.venv with all dependencies
