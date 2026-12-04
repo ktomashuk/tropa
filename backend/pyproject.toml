@@ -1,0 +1,72 @@
+[project]
+name = "tropa"
+version = "0.1.0"
+description = "Tropa: a cooperative idle game backend"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.165.1",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[tool.uv]
+# fastapi 0.165.1 calls opentelemetry._logs.get_logger() with positional
+# version/logger_provider args, which opentelemetry-api 1.46 made keyword-only
+# (TypeError on every request). Drop this once fastapi fixes the call.
+constraint-dependencies = ["opentelemetry-api<1.46"]
+
+[build-system]
+requires = ["uv_build>=0.8,<0.14"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = [
+    "E", "W",  # pycodestyle
+    "F",       # pyflakes
+    "I",       # import sorting
+    "B",       # bugbear
+    "UP",      # pyupgrade
+    "SIM",     # simplify
+    "RUF",     # ruff-specific
+]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.importlinter]
+root_package = "tropa"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Layers: api -> infrastructure -> application -> domain"
+type = "layers"
+layers = [
+    "tropa.api",
+    "tropa.infrastructure",
+    "tropa.application",
+    "tropa.domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "Domain and application stay framework-free"
+type = "forbidden"
+source_modules = ["tropa.domain", "tropa.application"]
+forbidden_modules = ["fastapi", "starlette", "pydantic", "sqlalchemy"]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.0",
+    "import-linter>=2.17",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]

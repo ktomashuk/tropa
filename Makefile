@@ -1,0 +1,34 @@
+# Run `make help` for the list of targets.
+BACKEND := backend
+UV := uv run --directory $(BACKEND)
+
+.PHONY: help check lint format-check types imports test format run
+
+help:
+	@echo "make check   - everything CI runs: lint, format check, types, import rules, tests"
+	@echo "make format  - auto-format and auto-fix lint issues"
+	@echo "make run     - start the API with auto-reload on http://127.0.0.1:8000"
+
+check: lint format-check types imports test
+
+lint:
+	$(UV) ruff check .
+
+format-check:
+	$(UV) ruff format --check .
+
+types:
+	$(UV) mypy
+
+imports:
+	$(UV) lint-imports
+
+test:
+	$(UV) pytest
+
+format:
+	$(UV) ruff format .
+	$(UV) ruff check --fix .
+
+run:
+	$(UV) uvicorn tropa.api.app:create_app --factory --reload
