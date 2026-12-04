@@ -34,10 +34,10 @@ start with `[agent]`. Refer to tickets by key only on GitHub; no Jira URLs
 ## 1. Find the PR and its branch
 
 1. Find the open PR by the ticket key:
-   `gh pr list --state open --search "TROP-<n> in:title" --json number,title,headRefName,baseRefName,url`.
+   `gh pr list --state open --search "TROP-<n> in:title" --json number,title,headRefName,baseRefName,isCrossRepository,url`.
    Keep only a PR whose title starts exactly with `TROP-<n>:` (so `TROP-1`
-   doesn't match `TROP-10`) and whose base is `main`. None, or more than one:
-   stop and ask.
+   doesn't match `TROP-10`) and whose base is `main`. None, more than one, or
+   a PR from a fork (`isCrossRepository`): stop and ask.
 2. Its `headRefName` is the branch. The working tree must be clean
    (`git status --porcelain` empty); if not, stop and ask, never stash or
    discard the human's changes.
@@ -47,6 +47,10 @@ start with `[agent]`. Refer to tickets by key only on GitHub; no Jira URLs
      has diverged: stop and ask.
    - otherwise: `git switch -c <branch> origin/<branch>`.
 
+   Then `git rev-list origin/<branch>..<branch>` must be empty. If it isn't,
+   there are local commits nobody pushed or reviewed (an earlier run that
+   stopped?): stop and ask.
+
 ## 2. Collect unaddressed comments
 
 Read everything on the PR in one query (replace `<n>` with the PR number):
@@ -54,27 +58,35 @@ Read everything on the PR in one query (replace `<n>` with the PR number):
 ```sh
 gh api graphql -F owner=ktomashuk -F repo=tropa -F pr=<n> -f query='
 query($owner:String!,$repo:String!,$pr:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$pr){
-  reviewThreads(first:100){nodes{id isResolved isOutdated path line
-    comments(first:50){nodes{databaseId author{login} body url createdAt}}}}
-  reviews(first:100){nodes{databaseId author{login} state body url submittedAt}}
-  comments(first:100){nodes{databaseId author{login} body url createdAt}}}}}'
+  reviewThreads(first:100){totalCount nodes{id isResolved isOutdated path line originalLine
+    first:comments(first:1){totalCount nodes{databaseId author{login} body url}}
+    last:comments(last:1){nodes{author{login} body}}}}
+  reviews(first:100){totalCount nodes{databaseId author{login} state body url}}
+  comments(first:100){totalCount nodes{databaseId author{login} body url}}}}}'
 ```
+
+If any `totalCount` is above 100, some items weren't fetched: say so and
+stop rather than miss comments.
 
 Unaddressed comments come in three kinds:
 
 | Kind | Unaddressed when | Reply goes |
 |---|---|---|
 | Inline review thread | `isResolved` is false and the thread's **last** comment is not by `<bot>` (if the bot spoke last, it is waiting on the owner) | in the thread |
-| Review summary (the body of a review) | body is not empty, author is not `<bot>`, and it was submitted after the bot's last summary comment (below) | the summary comment |
-| PR conversation comment | author is not `<bot>`, and it was created after the bot's last summary comment | the summary comment |
+| Review summary (the body of a review) | body is not empty, author is not `<bot>`, and its `databaseId` is not listed in any bot summary comment (below) | the summary comment |
+| PR conversation comment | author is not `<bot>`, and its `databaseId` is not listed in any bot summary comment | the summary comment |
 
-The **summary comment** is the PR comment the bot posts at the end of each
-run (step 6); it starts with `<!-- address-review -->`. If there is none
-yet, every non-bot review body and conversation comment counts.
+A **summary comment** is a PR conversation comment by `<bot>` whose first
+line is a marker listing the IDs it answered, `R` for review summaries and
+`C` for conversation comments:
+`<!-- address-review: R3567890123 C2845678901 -->`. It's posted in step 6.
+Matching by ID, not time, means a comment posted while a run is in progress
+is still picked up by the next run. Known gap: an edit to a comment that
+was already answered is not detected; the owner should post a new comment
+instead.
 
 Outdated threads (`isOutdated`) still count; read them against the current
-code. If a query returns 100 items, there may be more: say so and stop
-rather than miss comments.
+code. Their `line` is null: use `originalLine` as the location.
 
 Nothing unaddressed: tell the human and stop.
 
@@ -84,8 +96,9 @@ For each comment, read the code it points at and the ticket
 (`getJiraIssue`), then decide:
 
 - **fix:** it's right and within the ticket's scope;
-- **no change:** it's wrong for this code, or already handled; explain why
-  with evidence (code, docs, a test). Don't agree just to agree, and don't
+- **no change:** it's wrong for this code, or already handled (e.g. the
+  owner already committed a GitHub suggestion); explain why with evidence
+  (code, docs, a test, the commit). Don't agree just to agree, and don't
   refuse just to avoid work;
 - **new ticket:** it's right but outside the ticket's scope (`AGENTS.md`:
   anything else becomes a new ticket); propose the ticket instead of
@@ -93,8 +106,10 @@ For each comment, read the code it points at and the ticket
 - **question:** it's unclear what the owner wants.
 
 Show the human a numbered list: each comment (author, where, a short quote),
-your decision and a one-line plan. Ask about every **question** item. Wait for
-a clear go-ahead before changing anything.
+your decision and a one-line plan. Ask about every **question** item and
+whether to create each proposed **new ticket**. Wait for a clear go-ahead
+before changing anything. Create the approved tickets now (Jira, in the
+ticket template from `docs/workflow.md`), so replies can name their keys.
 
 ## 4. Fix
 
@@ -112,9 +127,12 @@ once with what's missing; still not right, mark that comment
 ## 5. Check and push
 
 1. `make check` must pass. If it fails and the fix is clear, send it to the
-   `implementer`; otherwise stop and report the failure to the human.
+   `implementer` and run `make check` again; repeat until green, or stop and
+   report the failure to the human.
 2. Push by name: `git push origin <branch>`. Never force-push; new commits
-   only.
+   only. If the push is rejected (someone pushed to the branch meanwhile,
+   e.g. the owner committed a suggestion), run `git fetch origin` and stop
+   and ask. Never rebase, pull-merge or force on your own.
 
 ## 6. Reply to every comment
 
@@ -124,20 +142,20 @@ scratchpad) and pass it with `-F body=@<file>`, so quotes and newlines survive.
 - **Inline thread:** reply in the thread to its first comment:
   `gh api repos/ktomashuk/tropa/pulls/<n>/comments/<first-comment-databaseId>/replies -F body=@<file>`.
 - **Review summaries and conversation comments:** one PR comment,
-  `gh pr comment <n> --body-file <file>`, that starts with the
-  `<!-- address-review -->` marker and has one entry per comment (link to it,
-  short quote, reply).
+  `gh pr comment <n> --body-file <file>`. Its first line is the ID marker
+  (step 2) listing exactly the comments it answers, then one entry per
+  comment (link to it, short quote, reply). Skip it if there are no such
+  comments.
 
 Each reply says what changed and names the commit (short SHA), or why
-nothing changed, or the proposed new ticket. Never resolve threads; the owner
-resolves them.
+nothing changed, or the new ticket's key (or "proposed, not created" if the
+human declined). Never resolve threads; the owner resolves them.
 
 ## 7. Jira and stop
 
 1. If the ticket is in **Changes Requested**, move it to **In Review**. If it
-   is already in **In Review**, leave it there.
-2. For any **new ticket** proposals, list them for the human; create them
-   only if the human says so.
-3. Report: each comment and what happened to it, the commits, `make check`
-   result, and anything left open. Then stop and wait. Never approve or
-   merge.
+   is already in **In Review**, leave it there. Any other status, or the
+   transition isn't available: report it and leave the ticket alone.
+2. Report: each comment and what happened to it, the commits, `make check`
+   result, new tickets, and anything left open. Then stop and wait. Never
+   approve or merge.
