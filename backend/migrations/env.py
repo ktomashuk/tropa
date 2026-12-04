@@ -10,8 +10,9 @@ from tropa.infrastructure.settings import Settings
 
 config = context.config
 
-if config.config_file_name is not None:
-    # Keep loggers configured by the caller (e.g. pytest) working.
+# Programmatic callers (the test fixture) set configure_logger=False so alembic.ini's
+# logging config doesn't replace theirs (pytest's root logger, caplog).
+if config.config_file_name is not None and config.attributes.get("configure_logger", True):
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # No ORM metadata yet (no domain tables); set this when models exist for autogenerate.

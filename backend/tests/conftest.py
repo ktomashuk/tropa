@@ -19,6 +19,7 @@ def database_url() -> Iterator[str]:
     with PostgresContainer("postgres:16", driver="asyncpg") as postgres:
         url = postgres.get_connection_url()
         config = Config(str(BACKEND_DIR / "alembic.ini"))
+        config.attributes["configure_logger"] = False  # keep pytest's logging setup intact
         # ConfigParser treats "%" as interpolation, so escape it in the URL.
         config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
         command.upgrade(config, "head")
