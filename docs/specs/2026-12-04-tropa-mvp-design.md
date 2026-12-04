@@ -154,11 +154,11 @@ backend/src/tropa/
   application/     # use cases (AssignWorker, SpendShared, JoinGame…),
                    # repository/clock/unit-of-work interfaces
   infrastructure/  # SQLAlchemy models + repositories, Alembic, Telegram auth
-  api/             # FastAPI routers, request/response schemas, DI wiring
+  presentation/    # FastAPI routers, request/response schemas, DI wiring
 frontend/          # Vite + TypeScript client
 ```
 
-- Dependency rule: `api → application → domain`; `infrastructure` implements
+- Dependency rule: `presentation → application → domain`; `infrastructure` implements
   application interfaces. Enforced by a lint check (e.g. `import-linter`).
 - Unit of work = one DB transaction per use case. Row locking lives in
   repository methods (e.g. `get_for_update`).

@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from tropa.api import health
+from tropa.presentation import health
 
 
 def create_app() -> FastAPI:

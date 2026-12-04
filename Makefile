@@ -32,4 +32,4 @@ format:
 	$(UV) ruff check --fix .
 
 run:
-	$(UV) uvicorn tropa.api.app:create_app --factory --reload
+	$(UV) uvicorn tropa.presentation.app:create_app --factory --reload

@@ -50,10 +50,10 @@ root_package = "tropa"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "Layers: api -> infrastructure -> application -> domain"
+name = "Layers: presentation -> infrastructure -> application -> domain"
 type = "layers"
 layers = [
-    "tropa.api",
+    "tropa.presentation",
     "tropa.infrastructure",
     "tropa.application",
     "tropa.domain",

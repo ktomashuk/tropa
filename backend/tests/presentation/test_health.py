@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from tropa.api.app import create_app
+from tropa.presentation.app import create_app
 
 
 def test_health_returns_ok() -> None:

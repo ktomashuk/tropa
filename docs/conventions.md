@@ -18,7 +18,7 @@ The frontend part is added in TROP-10. Commit and PR rules are in
   constants `UPPER_CASE`. Use cases are named after the action
   (`AssignWorker`, `SpendShared`).
 - **Errors:** domain rules raise specific domain exceptions (e.g.
-  `InsufficientResources`); only `api/` turns them into HTTP responses.
+  `InsufficientResources`); only `presentation/` turns them into HTTP responses.
 - **Time:** never call `datetime.now()` in domain or application code; take a
   clock as a dependency so tests control time.
 - **Pinned workarounds:** any version pin or constraint that works around a
@@ -28,7 +28,7 @@ The frontend part is added in TROP-10. Commit and PR rules are in
 
 - **Test-first:** write the failing test, see it fail for the right reason,
   then implement.
-- **Layout:** `backend/tests/` mirrors `src/tropa/` (`tests/api/`,
+- **Layout:** `backend/tests/` mirrors `src/tropa/` (`tests/presentation/`,
   `tests/domain/`, …). Test files are `test_<module>.py`; test names say the
   behaviour: `test_spend_fails_when_balance_too_low`.
 - **Shape:** arrange / act / assert, separated by blank lines; one behaviour per
@@ -40,5 +40,5 @@ The frontend part is added in TROP-10. Commit and PR rules are in
 - **Concurrency:** anything that spends or changes shared state gets a test
   that runs parallel requests against a real database and asserts exactly the
   expected winners, no negative balances and no lost updates (spec §5.6).
-- Test files may share a name across folders (`tests/api/test_games.py`,
+- Test files may share a name across folders (`tests/presentation/test_games.py`,
   `tests/domain/test_games.py`); no `__init__.py` files are needed.
