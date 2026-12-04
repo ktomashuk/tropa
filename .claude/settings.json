@@ -3,7 +3,11 @@
   "permissions": {
     "allow": [
       "Bash(make *)",
-      "Bash(uv run *)",
+      "Bash(uv run pytest*)",
+      "Bash(uv run ruff *)",
+      "Bash(uv run mypy*)",
+      "Bash(uv run lint-imports*)",
+      "Bash(uv run pre-commit *)",
       "Bash(git status*)",
       "Bash(git diff*)",
       "Bash(git log*)",
@@ -34,6 +38,14 @@
       "Bash(git push -f*)",
       "Bash(git push * -f*)",
       "Bash(git push * +*)",
+      "Bash(git push -uf*)",
+      "Bash(git push -fu*)",
+      "Bash(git push * -uf*)",
+      "Bash(git push * -fu*)",
+      "Bash(git push *--all*)",
+      "Bash(git push *--mirror*)",
+      "Bash(git push *--delete*)",
+      "Bash(git push * :*)",
       "Bash(gh api *merge*)",
       "Bash(gh api *Merge*)",
       "Bash(gh api *APPROVE*)"
