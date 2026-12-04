@@ -75,7 +75,10 @@ with a digit but doesn't match `## <n>. <title>`; two sections share a
 number; a section has no metadata line or no `Depends on:`; an **unkeyed**
 section has no type (neither its own nor a plan default; never guess) or is
 missing Goal, Scope, Out of scope or Acceptance criteria; a dependency names
-a section number that doesn't exist or a key that isn't `TROP-<n>`; the
+a section number that doesn't exist or a key that isn't `TROP-<n>`; a
+`Type:` value (a section's or the plan default line) isn't exactly `Task`,
+`Story` or `Bug`; a `Jira:` item (on a metadata line or in the `Epic:`
+line's `(Jira: …)`) isn't `TROP-<n>` (e.g. `Jira: TBD`); the
 dependencies between sections form a cycle; an unkeyed section's Notes
 states a `Depends on` that disagrees with its metadata line (this skill
 doesn't edit plan content: the human fixes the plan and re-runs). Keyed
