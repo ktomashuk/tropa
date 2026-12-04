@@ -26,10 +26,12 @@ contributors: ask the owner how to set up your agent's identity.
 4. The plan, with keys, is merged through a normal PR.
 
 Plan format: the header has `Epic: <name>` (and optionally a default
-`Type: <Task|Story|Bug>`); each ticket is a `## <n>. <title>` section whose
-first line is `Type: <type> · Depends on: <section numbers or TROP keys, or —>`,
-then Goal, Scope, Out of scope, Acceptance criteria and optional Notes.
-Details: `.claude/skills/plan-to-jira/SKILL.md`, which automates step 3.
+`Type: <Task|Story|Bug>`); each ticket is a `## <n>. <title>` section, ending
+at `---`, whose first line is `[Type: <type> · ]Depends on: <section numbers or
+TROP keys, or —>` (Type is optional when the header sets a default), then Goal,
+Scope, Out of scope, Acceptance criteria and optional Notes. Once processed,
+the line starts with `Jira: TROP-<n> · `. Details:
+`.claude/skills/plan-to-jira/SKILL.md`, which automates step 3.
 
 ## Ticket template
 
