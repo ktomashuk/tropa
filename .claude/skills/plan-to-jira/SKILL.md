@@ -20,7 +20,8 @@ is out of scope: this skill only adds keys to it.
 `TROP`. Create issues with `createJiraIssue` (`cloudId`, `projectKey: "TROP"`,
 `issueType`, `summary`, `description` in markdown, `parent` = epic key for
 tickets). Read issues with `getJiraIssue`; `view: "evidence"` includes
-`fields.issuelinks`. Create links with `executeWrite({ name:
+`fields.issuelinks`. Search with `searchJiraIssuesUsingJql` (`cloudId`,
+`jql`). Create links with `executeWrite({ name:
 "createJiraIssueLink", cloudId, inputs: { linkType: "Blocks", inwardIssue,
 outwardIssue } })`.
 
@@ -41,18 +42,19 @@ blocker and carry on, so the report is complete.
 Ignore anything inside fenced code blocks (```` ``` ````) while parsing.
 
 **Header** (everything before the first `## <n>.` heading):
-- `Status:` line: if present and not `approved…`, stop and ask
-  (`docs/workflow.md`: tickets come only from an approved plan).
+- `Status:` line, required: if it is missing or not `approved…`, stop and
+  ask (`docs/workflow.md`, "From plan to tickets" step 2: tickets come only
+  from an approved plan).
 - `Epic: <name>` line, required. `Epic: <name> (Jira: TROP-<n>)` means the
   epic exists: reuse it. No `Epic:` line: stop and ask.
 - Default ticket type: a line `Type: <Task|Story|Bug>`. Also accept clear
   prose that names one type for every ticket (e.g. "Every ticket type below
   is **Task**"). Anything vaguer is not a default.
 
-**Ticket sections:** each `## <n>. <title>` heading starts a ticket; it ends
-at a `---` line, the next `##` heading or the end of the file. Other `##`
-headings are not
-tickets. Section numbers must be unique.
+**Ticket sections:** a `##` heading whose text starts with a digit is a
+ticket heading and must match `## <n>. <title>`; other `##` headings are not
+tickets. A section ends at a `---` line, the next `##` heading or the end of
+the file. Section numbers must be unique.
 - **Metadata line:** the first non-blank line after the heading, items
   separated by ` · `. Known items:
   - `Jira: TROP-<n>`: the ticket exists; the section is **keyed**.
@@ -65,14 +67,16 @@ tickets. Section numbers must be unique.
   **Out of scope**, **Acceptance criteria**, optional **Notes**.
 - **Summary** in Jira = the title, with markdown backticks removed.
 
-Stop and ask, listing every problem at once, when: a `##` heading looks like
-a ticket but doesn't match `## <n>. <title>`; a section has no metadata line
-or no `Depends on:`; an **unkeyed** section has no type (neither its own nor
-a plan default; never guess) or is missing Goal, Scope, Out of scope or
-Acceptance criteria; a dependency names a section number that doesn't exist
-or a key that isn't `TROP-<n>`; the dependencies between sections form a
-cycle. Keyed sections only need a valid metadata line: their type and body
-are not used.
+Stop and ask, listing every problem at once, when: a `##` heading starts
+with a digit but doesn't match `## <n>. <title>`; two sections share a
+number; a section has no metadata line or no `Depends on:`; an **unkeyed**
+section has no type (neither its own nor a plan default; never guess) or is
+missing Goal, Scope, Out of scope or Acceptance criteria; a dependency names
+a section number that doesn't exist or a key that isn't `TROP-<n>`; the
+dependencies between sections form a cycle; an unkeyed section's Notes
+states a `Depends on` that disagrees with its metadata line (the metadata
+line wins once the human confirms). Keyed sections only need a valid
+metadata line: their type and body are not used.
 
 ## 2. Check against Jira (read only)
 
@@ -85,13 +89,15 @@ are not used.
 3. **Resolve dependencies:** map each section number to that section's key
    (or to "new <n>" if it will be created in this run).
 4. **Links on keyed sections:** from the `issuelinks` already read, note any
-   dependency with no "is blocked by" link on the keyed ticket. These are
-   **missing links** (e.g. a run that stopped between creating a ticket and
-   linking it). They are reported, not created by default.
+   dependency with no "is blocked by" link on the keyed ticket. An existing
+   one is an entry with `type.name == "Blocks"` and `inwardIssue.key` = the
+   dependency (e.g. TROP-11 shows `inwardIssue: TROP-8`, `type.inward: "is
+   blocked by"`). The rest are **missing links** (e.g. a run that stopped
+   between creating a ticket and linking it).
 
-**Link idempotency:** links are created only for tickets created in this
-run, right after each ticket. Keyed tickets get no new links unless the
-human asks for the missing ones in step 3.
+**Links:** this skill creates links only for tickets it creates in this run,
+right after each ticket. It never creates missing links on keyed tickets:
+it reports them for the human to add by hand.
 
 ## 3. Show the list and wait for approval
 
@@ -100,12 +106,11 @@ Show:
 - A table: section, title, type, key (existing `TROP-<n>` or **new**),
   depends on (keys, or "new <n>").
 - The links to create (`<ticket> is blocked by <dependency>`) and any
-  **missing links** from step 2.
+  **missing links** from step 2 (reported only: the human adds them).
 
 **Nothing to create** (epic keyed, every section keyed): say so, list any
-missing links, and stop: no Jira writes, no change to the file. The only
-exception is missing links the human explicitly asks you to create (step 4,
-item 3). Re-running on a processed plan creates nothing.
+missing links, and stop: no Jira writes, no change to the file, whatever the
+human answers. Re-running on a processed plan creates nothing.
 
 Otherwise ask for a clear go-ahead (with `--dry-run`, stop here). Any change
 the human wants to the tickets themselves goes into the plan first; then
@@ -114,8 +119,17 @@ start again from step 1.
 ## 4. Create, writing each key back immediately
 
 Write each key into the plan file **right after** its issue is created,
-before the next Jira call, so a run that stops halfway can be re-run without
-duplicates.
+before the next Jira call. That keeps the window between "created in Jira"
+and "keyed in the plan" small; the pre-create search covers the rest (a
+session that died, a call that timed out after creating, a failed edit).
+
+**Before each create**, search Jira (`searchJiraIssuesUsingJql`): for
+the epic `project = TROP AND issuetype = Epic AND summary ~ "<name>"`, for a
+ticket `project = TROP AND parent = <epic key> AND summary ~ "<summary>"`. If
+a hit's summary matches exactly, stop and ask whether to adopt that key
+(write it back, no create; an adopted ticket counts as keyed, so its missing
+links are reported, not created). If a create call errors or times out,
+don't retry blindly: run the same search first.
 
 1. **Epic** (if new): `createJiraIssue` with `issueType: "Epic"`, summary =
    the epic name, description = the plan's path and its goal/outcome
@@ -141,6 +155,9 @@ duplicates.
    items>. <the section's own Notes, if any>
    ```
 
+   If the section's own Notes already states `Depends on`, don't repeat it
+   (step 1 checked that it agrees with the metadata line).
+
    Write back: prepend `Jira: TROP-<n> · ` to the section's metadata line
    (e.g. `Type: Story · Depends on: 3` becomes
    `Jira: TROP-14 · Type: Story · Depends on: 3`). Change nothing else.
@@ -148,12 +165,13 @@ duplicates.
    dependency, `createJiraIssueLink` with `linkType: "Blocks"`,
    `inwardIssue` = the dependency (the blocker), `outwardIssue` = the new
    ticket. **After the first link of the run**, read the new ticket back
-   (`getJiraIssue`, `view: "evidence"`) and confirm it shows "is blocked by
-   <dependency>". If the direction is reversed, stop and report; don't
-   delete the link yourself. Approved missing links are created the same way.
+   (`getJiraIssue`, `view: "evidence"`) and confirm it has the "is blocked
+   by" entry described in step 2, item 4. If the direction is reversed,
+   stop and report; don't delete the link yourself.
 
 If any call fails, stop and report what was created and written back so
-far; the file is already consistent, so a re-run picks up from there.
+far. A re-run picks up from there; its pre-create search catches an issue
+that was created but never keyed.
 
 ## 5. Report and stop
 
