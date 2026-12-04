@@ -1,0 +1,28 @@
+# Fast checks on every commit. CI (`make check`) runs the full set.
+# Install once per clone: cd backend && uv run pre-commit install
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+
+  # ruff runs from backend/.venv, so the version always matches uv.lock.
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check (fix)
+        entry: uv run --project backend ruff check --fix --force-exclude
+        language: system
+        types: [python]
+        files: ^backend/
+      - id: ruff-format
+        name: ruff format
+        entry: uv run --project backend ruff format --force-exclude
+        language: system
+        types: [python]
+        files: ^backend/
