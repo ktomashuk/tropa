@@ -39,7 +39,10 @@ blocker and carry on, so the report is complete.
 
 ## 1. Parse the plan
 
-Ignore anything inside fenced code blocks (```` ``` ````) while parsing.
+Lines inside fenced code blocks (```` ``` ````) are never structure: not
+headings, metadata lines, body labels or `Status:`/`Epic:`/`Type:` header
+lines. A code block inside a section's body is still content: copy it into
+the ticket description as is.
 
 **Header** (everything before the first `## <n>.` heading):
 - `Status:` line, required: if it is missing or not `approved…`, stop and
