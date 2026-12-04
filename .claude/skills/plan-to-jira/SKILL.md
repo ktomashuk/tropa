@@ -74,16 +74,17 @@ section has no type (neither its own nor a plan default; never guess) or is
 missing Goal, Scope, Out of scope or Acceptance criteria; a dependency names
 a section number that doesn't exist or a key that isn't `TROP-<n>`; the
 dependencies between sections form a cycle; an unkeyed section's Notes
-states a `Depends on` that disagrees with its metadata line (the metadata
-line wins once the human confirms). Keyed sections only need a valid
-metadata line: their type and body are not used.
+states a `Depends on` that disagrees with its metadata line (this skill
+doesn't edit plan content: the human fixes the plan and re-runs). Keyed
+sections only need a valid metadata line: their type and body are not used.
 
 ## 2. Check against Jira (read only)
 
 1. **Existing keys:** `getJiraIssue` (`view: "evidence"`) for the epic key
    and every keyed section. Stop and ask if a key doesn't exist, isn't in
-   `TROP`, the epic key isn't an Epic, or a ticket's summary clearly doesn't
-   match its section title.
+   `TROP`, the epic key isn't an Epic, a ticket's summary clearly doesn't
+   match its section title, a keyed ticket's parent isn't the epic key, or
+   the `Epic:` line is unkeyed while some sections are keyed.
 2. **Dependency keys** that aren't in the plan: `getJiraIssue` each; stop
    and ask if one doesn't exist.
 3. **Resolve dependencies:** map each section number to that section's key
@@ -93,7 +94,8 @@ metadata line: their type and body are not used.
    one is an entry with `type.name == "Blocks"` and `inwardIssue.key` = the
    dependency (e.g. TROP-11 shows `inwardIssue: TROP-8`, `type.inward: "is
    blocked by"`). The rest are **missing links** (e.g. a run that stopped
-   between creating a ticket and linking it).
+   between creating a ticket and linking it), including a dependency on a
+   "new <n>" section: the human adds that link after this run.
 
 **Links:** this skill creates links only for tickets it creates in this run,
 right after each ticket. It never creates missing links on keyed tickets:
@@ -125,11 +127,13 @@ session that died, a call that timed out after creating, a failed edit).
 
 **Before each create**, search Jira (`searchJiraIssuesUsingJql`): for
 the epic `project = TROP AND issuetype = Epic AND summary ~ "<name>"`, for a
-ticket `project = TROP AND parent = <epic key> AND summary ~ "<summary>"`. If
-a hit's summary matches exactly, stop and ask whether to adopt that key
-(write it back, no create; an adopted ticket counts as keyed, so its missing
-links are reported, not created). If a create call errors or times out,
-don't retry blindly: run the same search first.
+ticket `project = TROP AND parent = <epic key> AND summary ~ "<summary>"`
+(escape `\` and `"` in the name or summary as `\\` and `\"`). If a hit's
+summary matches exactly, stop and ask whether to adopt that key (write it
+back, no create; an adopted ticket counts as keyed, so its missing links are
+reported, not created). If the human declines, stop; create only if they
+explicitly say to create a new issue anyway. If a create call errors or
+times out, don't retry blindly: run the same search first.
 
 1. **Epic** (if new): `createJiraIssue` with `issueType: "Epic"`, summary =
    the epic name, description = the plan's path and its goal/outcome
