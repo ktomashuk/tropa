@@ -139,7 +139,14 @@ summary matches exactly, stop and ask whether to adopt that key (write it
 back, no create; an adopted ticket counts as keyed, so its missing links are
 reported, not created). If the human declines, stop; create only if they
 explicitly say to create a new issue anyway. If a create call errors or
-times out, don't retry blindly: run the same search first.
+times out, don't retry blindly: run the same search, and also list recent
+issues without text search (`summary ~` is fuzzy and the index may lag a
+just-created issue): `project = TROP AND parent = <epic key> AND created >=
+-15m ORDER BY created DESC` for a ticket, `project = TROP AND issuetype =
+Epic AND created >= -15m ORDER BY created DESC` for the epic, and compare
+summaries exactly yourself; an exact match is handled as above. Jira can
+still lag, so if nothing matches, stop and ask the human to check Jira
+before retrying; never retry automatically.
 
 1. **Epic** (if new): `createJiraIssue` with `issueType: "Epic"`, summary =
    the epic name, description = the plan's path and its goal/outcome
