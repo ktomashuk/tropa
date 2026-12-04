@@ -37,6 +37,10 @@ select = [
     "RUF",     # ruff-specific
 ]
 
+[tool.ruff.lint.per-file-ignores]
+# Revisions start from a template that imports `op` and `sa`; keep them even when unused.
+"migrations/versions/*" = ["F401"]
+
 [tool.mypy]
 python_version = "3.12"
 strict = true

@@ -8,6 +8,9 @@ Create Date: 2026-12-04 21:54:15.939115
 
 from collections.abc import Sequence
 
+import sqlalchemy as sa
+from alembic import op
+
 revision: str = "176836c5af18"
 down_revision: str | Sequence[str] | None = None
 branch_labels: str | Sequence[str] | None = None
