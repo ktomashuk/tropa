@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A newer push to the same PR cancels its older run. Runs on main are never
+# cancelled, so every main commit gets a result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    # This job name is the required status check on `main`. Renaming it
+    # requires updating the ruleset.
+    name: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      # setup-uv publishes no floating major tags since v7; pin the exact version.
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install dependencies
+        working-directory: backend
+        # --locked: fail if uv.lock is out of date with pyproject.toml
+        run: uv sync --locked
+
+      - name: Pre-commit hooks (hygiene + ruff), in case they were skipped locally
+        run: uv run --project backend pre-commit run --all-files --show-diff-on-failure
+
+      - name: Run all checks
+        run: make check

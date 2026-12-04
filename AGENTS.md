@@ -19,10 +19,17 @@ Requirements: [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 for
 you) and `make`.
 
 ```sh
-cd backend && uv sync   # creates backend/.venv with all dependencies
+cd backend && uv sync                # creates backend/.venv with all dependencies
+uv run pre-commit install            # once per clone: ruff + hygiene checks on every commit
 ```
 
-_Later tickets add pre-commit, the database and the frontend here._
+Python 3.12 is pinned in `backend/.python-version`; uv downloads it if needed.
+If you delete and recreate `backend/.venv`, run `uv run pre-commit install` again.
+
+Pre-commit runs the fast checks; CI runs `make check` on every PR and push to
+`main`, and the `ci` check must be green before a PR can merge.
+
+_Later tickets add the database and the frontend here._
 
 ## Run
 
