@@ -16,7 +16,8 @@ Vite + TypeScript client that runs as a Telegram Mini App.
 ## Setup
 
 Requirements: [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 for
-you), `make`, and `jq` (used by the Claude Code format hook in `.claude/`).
+you), `make`, `jq` (used by the Claude Code format hook in `.claude/`), and
+Docker with Compose (local Postgres and the DB-backed tests).
 
 ```sh
 cd backend && uv sync                # creates backend/.venv with all dependencies
@@ -29,7 +30,24 @@ If you delete and recreate `backend/.venv`, run `uv run pre-commit install` agai
 Pre-commit runs the fast checks; CI runs `make check` on every PR and push to
 `main`, and the `ci` check must be green before a PR can merge.
 
-_Later tickets add the database and the frontend here._
+### Database
+
+```sh
+make db-up     # Postgres 16 from docker-compose.yml on localhost:5432, waits until healthy
+make migrate   # alembic upgrade head
+```
+
+Configuration comes from `TROPA_*` environment variables
+(`tropa.infrastructure.settings`). The defaults match `docker-compose.yml`, so
+no `.env` is needed locally; to override, copy `backend/.env.example` to
+`backend/.env` (gitignored). New migration: `cd backend && uv run alembic
+revision -m "<what>"`.
+
+**Docker must be running for `make check`.** The tests start their own
+throwaway Postgres with testcontainers (independent of `make db-up`); without
+Docker the DB tests fail, they do not skip.
+
+_The frontend is added here in a later ticket._
 
 ## Run
 
