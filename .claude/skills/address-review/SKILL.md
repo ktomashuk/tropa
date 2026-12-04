@@ -59,8 +59,7 @@ Read everything on the PR in one query (replace `<n>` with the PR number):
 gh api graphql -F owner=ktomashuk -F repo=tropa -F pr=<n> -f query='
 query($owner:String!,$repo:String!,$pr:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$pr){
   reviewThreads(first:100){totalCount nodes{id isResolved isOutdated path line originalLine
-    first:comments(first:1){totalCount nodes{databaseId author{login} body url}}
-    last:comments(last:1){nodes{author{login} body}}}}
+    comments(first:100){totalCount nodes{databaseId author{login} body url}}}}
   reviews(first:100){totalCount nodes{databaseId author{login} state body url}}
   comments(first:100){totalCount nodes{databaseId author{login} body url}}}}}'
 ```
@@ -84,6 +83,10 @@ Matching by ID, not time, means a comment posted while a run is in progress
 is still picked up by the next run. Known gap: an edit to a comment that
 was already answered is not detected; the owner should post a new comment
 instead.
+
+For an unaddressed thread, what the owner asks is **every comment after the
+bot's last reply** in it (all of them if the bot hasn't replied), not just
+the last one. The reply goes to the thread's first comment.
 
 Outdated threads (`isOutdated`) still count; read them against the current
 code. Their `line` is null: use `originalLine` as the location.
@@ -112,6 +115,9 @@ before changing anything. Create the approved tickets now (Jira, in the
 ticket template from `docs/workflow.md`), so replies can name their keys.
 
 ## 4. Fix
+
+No **fix** items (all no change, new ticket or question): skip steps 4–5
+and go to step 6.
 
 Dispatch the `implementer` agent with:
 - the ticket text and the branch name;
