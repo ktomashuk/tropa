@@ -148,6 +148,9 @@ the two worker agents.
     `git push --force*`, merging via `gh api`.
   - PostToolUse hook on Write|Edit: ruff format + fix for edited `*.py`
     files under `backend/`.
+  - `"attribution": {"sessionUrl": false}`: keep the `Co-Authored-By` trailer
+    and the "Generated with Claude Code" PR line, but no session links (the
+    repo is public and the links are private to their owner).
 - `.claude/agents/implementer.md`: implements one ticket test-first within
   its scope; reads `AGENTS.md` and `docs/`; runs `make check` before
   reporting; never pushes or touches Jira; reports changes and doubts.
