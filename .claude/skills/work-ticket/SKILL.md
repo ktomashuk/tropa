@@ -22,7 +22,20 @@ subagents, so dispatching stays here). Do not use general-purpose plugin flows
 
 **Jira:** Atlassian MCP, `cloudId` `kirilltomashchuk.atlassian.net`. Move
 tickets with `transitionJiraIssue` using the transition name (`In Progress`,
-`In Review`, `Done`). Comments you write on Jira start with `[agent]`.
+`In Review`, `Done`). If that transition isn't available from the ticket's
+current status, stop and report. Comments you write on Jira start with
+`[agent]`.
+
+**Identity:** agents act under a bot identity, never a human account
+(`docs/workflow.md`, Roles). Before any write to git or GitHub, check
+`git var GIT_AUTHOR_IDENT`, `git var GIT_COMMITTER_IDENT` and
+`gh api user --jq .login`. If any of them is not a bot identity (for the owner
+it is `ktomashuk-bot`), stop and ask: the bot setup in
+`.claude/settings.local.json` is probably missing.
+
+**Ticket links:** where `docs/workflow.md` says "link the ticket", reference
+it by key (`TROP-<n>`). Don't put Jira URLs in the repo or in PRs: the repo is
+public.
 
 **Dry run:** with `--dry-run`, do steps 1–2 but make **no writes at all**: no
 Jira transitions or comments, no branch, no fetch-and-switch. Instead print
@@ -35,17 +48,24 @@ covers all of steps 1–2.
 
 1. Read the ticket with `getJiraIssue`. Show the human its key, summary,
    status, goal, scope, out of scope and acceptance criteria.
-2. Stop if the ticket is not in **Backlog** (or **In Progress** with no branch
-   for it yet): say what state it is in and ask how to proceed.
-3. **Dependencies:** collect every `TROP-<n>` in the ticket's
-   `Depends on:` line. For each one:
+2. Stop if the ticket is not in **Backlog**, or **In Progress** with no branch
+   for it yet (check local and remote: `git fetch origin`, then
+   `git branch -a --list '*TROP-<n>-*'`). Say what state it is in and ask how
+   to proceed.
+3. **Dependencies:** collect every ticket this one depends on: each `TROP-<n>`
+   in the Notes' "Depends on" wording (with or without a colon), plus Jira
+   "is blocked by" links (`getJiraIssue` with `view: "evidence"`). If the
+   wording is unclear, list the candidates in the confirmation (item 5). For
+   each one:
    - **Done** → fine.
    - Not Done → look for its merged PR:
-     `gh pr list --state merged --search "TROP-<n> in:title" --json number,title,mergedAt`.
-     If a PR titled `TROP-<n>: …` is merged, move that ticket to **Done**
-     (workflow allows an agent to do this when it sees the PR merged) and
-     say so. Otherwise the dependency is open: **stop** and report which
-     ticket blocks this one and its status.
+     `gh pr list --state merged --search "TROP-<n> in:title" --json number,title,baseRefName,mergedAt`.
+     It counts only if the title starts exactly with `TROP-<n>:` (so `TROP-1`
+     doesn't match `TROP-10`) and `baseRefName` is `main`. If so, plan to move
+     that ticket to **Done** (workflow lets an agent do this once the PR is
+     merged); the move happens in item 6, after the go-ahead. Otherwise the
+     dependency is open: **stop** and report which ticket blocks this one and
+     its status.
 4. **Ambiguity check:** read the ticket against `docs/` and the code it
    touches. If scope or acceptance criteria are unclear, contradict the docs,
    or the work clearly won't fit one PR (about 400 changed lines, excluding
@@ -54,7 +74,8 @@ covers all of steps 1–2.
    (what you'll build, how each acceptance criterion will be checked, anything
    you'd flag) and the proposed branch name from step 2. Wait for a clear
    go-ahead before any write.
-6. Move the ticket to **In Progress**.
+6. Move merged dependencies (from item 3) to **Done**, then move this ticket
+   to **In Progress**.
 
 ## 2. Branch
 
@@ -87,7 +108,8 @@ raised a question only the human can answer, stop and ask before going on.
 3. If there are findings worth fixing, dispatch the `implementer` with exactly
    those findings (quote them: file:line, what, why) and the ticket text. Then
    review again.
-4. Stop after **2 fix rounds**. Anything still open or disputed goes into the
+4. Stop after **2 fix rounds**: at most 3 reviewer runs (initial review plus
+   one after each fix round). Anything still open or disputed goes into the
    PR body under *Review findings* / *Open questions*.
 
 Keep a log of every finding and what happened to it; it goes into the PR.
@@ -95,9 +117,10 @@ Keep a log of every finding and what happened to it; it goes into the PR.
 ## 5. Checks
 
 Run `make check` yourself in the main session. It must pass. If it fails and
-the fix is clear and in scope, send it to the `implementer` (this counts
-toward neither review round); otherwise stop and report the failure output
-to the human.
+the fix is clear and in scope, send it to the `implementer` (this doesn't use
+up a review round, but list the fix under *Review findings* in the PR so the
+human sees code no agent reviewed); otherwise stop and report the failure
+output to the human.
 
 Also check: the diff stays within scope, commits are `TROP-<n>: <imperative
 summary>`, and size is about 400 changed lines or less (lockfiles and generated
@@ -108,10 +131,10 @@ migrations excluded). If it's over, stop and ask whether to split.
 1. Push the branch by name: `git push -u origin <branch>`. Never push `main`,
    never force-push.
 2. Open the PR: `gh pr create --base main --title "TROP-<n>: <summary>"
-   --body-file <file>`. The body follows `.github/pull_request_template.md`
-   with every section filled:
-   - **What & why:** the ticket key and what changed. Refer to the ticket by
-     key only; don't put Jira URLs in the repo or PRs (the repo is public).
+   --body-file <file>`. Write the body file outside the repo (a temp dir or
+   the session scratchpad) so the working tree stays clean. The body follows
+   `.github/pull_request_template.md` with every section filled:
+   - **What & why:** the ticket key (no Jira URL) and what changed.
    - **How to verify:** commands and expected results, one per acceptance
      criterion.
    - **Notable decisions:** trade-offs, deviations from the ticket and why.
