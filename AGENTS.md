@@ -15,15 +15,30 @@ Vite + TypeScript client that runs as a Telegram Mini App.
 
 ## Setup
 
-_Filled in by TROP-4 (backend) and later tickets (pre-commit, database, frontend)._
+Requirements: [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 for
+you) and `make`.
+
+```sh
+cd backend && uv sync   # creates backend/.venv with all dependencies
+```
+
+_Later tickets add pre-commit, the database and the frontend here._
 
 ## Run
 
-_Filled in by TROP-4._
+```sh
+make run   # API with auto-reload on http://127.0.0.1:8000 (try /health, /docs)
+```
 
 ## Test and check
 
-_Filled in by TROP-4 and extended by later tickets. One command will run everything CI runs._
+```sh
+make check    # everything CI runs: ruff lint, ruff format check, mypy, import rules, pytest
+make format   # auto-format and auto-fix lint issues
+make test     # just the tests (or: cd backend && uv run pytest path/to/test.py)
+```
+
+`make check` must pass before you call work done.
 
 ## Working on a ticket
 

@@ -1,12 +1,44 @@
 # Conventions
 
-_Stub. Filled in as the code arrives: Python in TROP-4, frontend in TROP-10._
+The frontend part is added in TROP-10. Commit and PR rules are in
+`docs/workflow.md`.
 
-Will cover:
+## Python
 
-- **Python**: formatting and linting (ruff), typing (mypy), naming, error
-  handling, imports between layers.
-- **Testing**: test-first, what gets unit vs integration tests, naming, the
-  real-Postgres test setup, the required concurrency test.
-- **TypeScript**: compiler settings, linting, file layout.
-- **Commits and PRs**: see `docs/workflow.md`.
+- **Version:** 3.12. **Dependencies:** managed with `uv` (`uv add <pkg>`,
+  `uv add --dev <pkg>`); `uv.lock` is committed.
+- **Formatting and linting:** ruff, line length 100. `make format` fixes most
+  issues. Rule sets are in `backend/pyproject.toml`.
+- **Types:** mypy in strict mode for all code, including tests. Every function
+  has full type hints; avoid `Any`. A `# type: ignore[code]` needs a comment
+  saying why.
+- **Layers:** follow `docs/architecture.md`. If import-linter complains, move
+  the code; don't weaken the contract.
+- **Naming:** modules and functions `snake_case`, classes `PascalCase`,
+  constants `UPPER_CASE`. Use cases are named after the action
+  (`AssignWorker`, `SpendShared`).
+- **Errors:** domain rules raise specific domain exceptions (e.g.
+  `InsufficientResources`); only `presentation/` turns them into HTTP responses.
+- **Time:** never call `datetime.now()` in domain or application code; take a
+  clock as a dependency so tests control time.
+- **Pinned workarounds:** any version pin or constraint that works around a
+  bug gets a comment saying what breaks and when to remove it.
+
+## Testing
+
+- **Test-first:** write the failing test, see it fail for the right reason,
+  then implement.
+- **Layout:** `backend/tests/` mirrors `src/tropa/` (`tests/presentation/`,
+  `tests/domain/`, …). Test files are `test_<module>.py`; test names say the
+  behaviour: `test_spend_fails_when_balance_too_low`.
+- **Shape:** arrange / act / assert, separated by blank lines; one behaviour per
+  test.
+- **Unit vs integration:** domain and application logic get fast unit tests
+  with fakes. Database behaviour (queries, locking, migrations) is tested
+  against a real Postgres (set up in TROP-9). Don't mock SQLAlchemy.
+- **API tests:** use `fastapi.testclient.TestClient(create_app())`.
+- **Concurrency:** anything that spends or changes shared state gets a test
+  that runs parallel requests against a real database and asserts exactly the
+  expected winners, no negative balances and no lost updates (spec §5.6).
+- Test files may share a name across folders (`tests/presentation/test_games.py`,
+  `tests/domain/test_games.py`); no `__init__.py` files are needed.
