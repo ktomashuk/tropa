@@ -1,5 +1,5 @@
 ## What & why
-<!-- Link the ticket: [TROP-n](https://kirilltomashchuk.atlassian.net/browse/TROP-n). What changed and why, in a few lines. -->
+<!-- What changed and why, in a few lines. -->
 
 ## How to verify
 <!-- Commands to run and what you should see. -->
