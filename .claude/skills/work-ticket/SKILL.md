@@ -38,7 +38,8 @@ it by key (`TROP-<n>`). Don't put Jira URLs in the repo or in PRs: the repo is
 public.
 
 **Dry run:** with `--dry-run`, do steps 1–2 but make **no writes at all**: no
-Jira transitions or comments, no branch, no fetch-and-switch. Instead print
+Jira transitions or comments, no branch, no switch. (`git fetch origin` is
+fine: it only updates remote-tracking refs.) Instead print
 what you would have done (each transition, the branch name) and stop after
 step 2 with a short report. Where a real run would stop (open dependency,
 ambiguity, wrong status), report it as a blocker and carry on, so the report
@@ -75,7 +76,7 @@ covers all of steps 1–2.
    you'd flag) and the proposed branch name from step 2. Wait for a clear
    go-ahead before any write.
 6. Move merged dependencies (from item 3) to **Done**, then move this ticket
-   to **In Progress**.
+   to **In Progress** unless it is already there.
 
 ## 2. Branch
 
