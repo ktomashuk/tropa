@@ -23,6 +23,9 @@ cd backend && uv sync                # creates backend/.venv with all dependenci
 uv run pre-commit install            # once per clone: ruff + hygiene checks on every commit
 ```
 
+Python 3.12 is pinned in `backend/.python-version`; uv downloads it if needed.
+If you delete and recreate `backend/.venv`, run `uv run pre-commit install` again.
+
 Pre-commit runs the fast checks; CI runs `make check` on every PR and push to
 `main`, and the `ci` check must be green before a PR can merge.
 

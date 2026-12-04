@@ -16,13 +16,13 @@ repos:
     hooks:
       - id: ruff-check
         name: ruff check (fix)
-        entry: uv run --project backend ruff check --fix --force-exclude
+        entry: uv run --locked --project backend ruff check --fix --force-exclude
         language: system
         types: [python]
         files: ^backend/
       - id: ruff-format
         name: ruff format
-        entry: uv run --project backend ruff format --force-exclude
+        entry: uv run --locked --project backend ruff format --force-exclude
         language: system
         types: [python]
         files: ^backend/
