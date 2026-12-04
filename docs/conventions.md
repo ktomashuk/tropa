@@ -37,3 +37,8 @@ The frontend part is added in TROP-10. Commit and PR rules are in
   with fakes. Database behaviour (queries, locking, migrations) is tested
   against a real Postgres (set up in TROP-9). Don't mock SQLAlchemy.
 - **API tests:** use `fastapi.testclient.TestClient(create_app())`.
+- **Concurrency:** anything that spends or changes shared state gets a test
+  that runs parallel requests against a real database and asserts exactly the
+  expected winners, no negative balances and no lost updates (spec §5.6).
+- Test files may share a name across folders (`tests/api/test_games.py`,
+  `tests/domain/test_games.py`); no `__init__.py` files are needed.

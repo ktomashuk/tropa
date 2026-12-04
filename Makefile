@@ -6,6 +6,7 @@ UV := uv run --directory $(BACKEND)
 
 help:
 	@echo "make check   - everything CI runs: lint, format check, types, import rules, tests"
+	@echo "  single steps: make lint | format-check | types | imports | test"
 	@echo "make format  - auto-format and auto-fix lint issues"
 	@echo "make run     - start the API with auto-reload on http://127.0.0.1:8000"
 

@@ -37,10 +37,13 @@ select = [
 python_version = "3.12"
 strict = true
 files = ["src", "tests"]
+mypy_path = ["src", "tests"]
+# tests/ mirrors src/ without __init__.py files; same-named test modules must not clash
+explicit_package_bases = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra"
+addopts = "-ra --import-mode=importlib"
 
 [tool.importlinter]
 root_package = "tropa"

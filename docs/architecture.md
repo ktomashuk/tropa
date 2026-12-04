@@ -23,7 +23,12 @@ backend/src/tropa/
 ## The dependency rule
 
 Imports only point **down** the table: `api → infrastructure → application →
-domain`. On top of that, `domain` and `application` must not import FastAPI,
+domain`. (The spec draws infrastructure beside the core layers; here it is a
+layer between `api` and `application` because `api` is the composition root
+that wires infrastructure into use cases. The guarantee is the same:
+`application` and `domain` never import `infrastructure`.)
+
+On top of that, `domain` and `application` must not import FastAPI,
 Starlette, Pydantic or SQLAlchemy, so the game rules stay framework-free and
 trivially testable.
 
@@ -48,4 +53,4 @@ get a fresh app each time). `make run` serves it with uvicorn.
 
 Resource production uses lazy settlement (snapshot + rate, no server tick loop)
 and row locking for spending. See `docs/specs/2026-12-04-tropa-mvp-design.md`
-§5.1. This section will point to the code once it exists.
+§5.1 (settlement) and §5.3 (unit of work, locking). This section will point to the code once it exists.
