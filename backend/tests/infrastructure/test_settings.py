@@ -15,8 +15,8 @@ def clean_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> pytest.MonkeyP
     return monkeypatch
 
 
-def test_database_url_is_read_from_tropa_prefixed_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("TROPA_DATABASE_URL", "postgresql+asyncpg://u:p@db.example:5432/x")
+def test_database_url_is_read_from_tropa_prefixed_env(clean_env: pytest.MonkeyPatch) -> None:
+    clean_env.setenv("TROPA_DATABASE_URL", "postgresql+asyncpg://u:p@db.example:5432/x")
 
     settings = Settings()
 
@@ -77,8 +77,9 @@ def test_prod_env_accepts_database_url_passed_as_argument(clean_env: pytest.Monk
 
 def test_unknown_env_is_rejected(clean_env: pytest.MonkeyPatch) -> None:
     clean_env.setenv("TROPA_ENV", "production")
+    clean_env.setenv("TROPA_DATABASE_URL", "postgresql+asyncpg://u:p@db.example:5432/x")
 
-    with pytest.raises(ValidationError, match="env"):
+    with pytest.raises(ValidationError, match="Input should be 'dev', 'test' or 'prod'"):
         Settings()
 
 
