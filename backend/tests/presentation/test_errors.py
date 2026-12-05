@@ -111,11 +111,9 @@ def test_api_error_returns_its_status_code_and_message() -> None:
     assert response.json() == {"error": {"code": "conflict_x", "message": "msg"}}
 
 
-def test_http_exception_with_unknown_status_and_non_str_detail() -> None:
+def test_http_exception_with_unknown_status_gets_generic_message() -> None:
     with TestClient(make_app()) as client:
         response = client.get("/test/unknown-status")
 
     assert response.status_code == 499
-    error = response.json()["error"]
-    assert error["code"] == "http_499"
-    assert isinstance(error["message"], str)
+    assert response.json() == {"error": {"code": "http_499", "message": "HTTP 499"}}

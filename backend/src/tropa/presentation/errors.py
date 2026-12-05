@@ -58,6 +58,7 @@ def status_phrase(status_code: int) -> str:
 async def handle_http_exception(request: Request, exc: HTTPException) -> JSONResponse:
     """Starlette's HTTPException, which also covers FastAPI's and the router's own 404/405."""
     code = HTTP_ERROR_CODES.get(exc.status_code, f"http_{exc.status_code}")
+    # Non-str detail is dropped on purpose: message is a string; routes raise ApiError instead.
     message = exc.detail if isinstance(exc.detail, str) else status_phrase(exc.status_code)
     return error_response(exc.status_code, code, message, headers=exc.headers)
 
