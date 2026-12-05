@@ -1,12 +1,11 @@
 """One JSON shape for every error response: `{"error": {"code": ..., "message": ...}}`.
 
-422 responses also carry `"details"`: FastAPI's list of field errors.
+Validation errors (422 `validation_error`) also carry `"details"`: FastAPI's list of field errors.
 """
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from http import HTTPStatus
-from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
@@ -35,10 +34,10 @@ def error_response(
     code: str,
     message: str,
     *,
-    details: Any = None,
+    details: Sequence[Mapping[str, object]] | None = None,
     headers: Mapping[str, str] | None = None,
 ) -> JSONResponse:
-    error: dict[str, Any] = {"code": code, "message": message}
+    error: dict[str, object] = {"code": code, "message": message}
     if details is not None:
         error["details"] = details
     return JSONResponse({"error": error}, status_code=status_code, headers=headers)
@@ -65,7 +64,7 @@ async def handle_http_exception(request: Request, exc: HTTPException) -> JSONRes
 
 async def handle_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
     # jsonable_encoder: error `ctx` can hold values json.dumps can't serialize (e.g. exceptions).
-    details = jsonable_encoder(exc.errors())
+    details: Sequence[Mapping[str, object]] = jsonable_encoder(exc.errors())
     return error_response(422, "validation_error", "Request validation failed", details=details)
 
 

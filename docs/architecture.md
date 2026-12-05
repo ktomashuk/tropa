@@ -75,7 +75,7 @@ Every error response has one JSON shape:
 {"error": {"code": "<snake_case>", "message": "<human text>"}}
 ```
 
-422 responses add `"details"`: FastAPI's list of field errors.
+Validation errors (422 `validation_error`) add `"details"`: FastAPI's list of field errors.
 `presentation/errors.py` installs the exception handlers (`install_error_handlers`,
 called in `create_app`):
 
