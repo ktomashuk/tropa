@@ -16,12 +16,14 @@ Vite + TypeScript client that runs as a Telegram Mini App.
 ## Setup
 
 Requirements: [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 for
-you), `make`, `jq` (used by the Claude Code format hook in `.claude/`), and
-Docker with Compose (local Postgres and the DB-backed tests).
+you), Node 26 with npm (the frontend), `make`, `jq` (used by the Claude Code
+format hook in `.claude/`), and Docker with Compose (local Postgres and the
+DB-backed tests).
 
 ```sh
 cd backend && uv sync                # creates backend/.venv with all dependencies
-uv run pre-commit install            # once per clone: ruff + hygiene checks on every commit
+uv run pre-commit install            # once per clone: ruff, eslint, tsc + hygiene checks on every commit
+cd ../frontend && npm ci             # creates frontend/node_modules from package-lock.json
 ```
 
 Python 3.12 is pinned in `backend/.python-version`; uv downloads it if needed.
@@ -48,19 +50,30 @@ revision -m "<what>"`.
 throwaway Postgres with testcontainers (independent of `make db-up`); without
 Docker the DB tests fail, they do not skip.
 
-_The frontend is added here in a later ticket._
+### Frontend
+
+Vite + plain TypeScript in `frontend/`. Node 26 is pinned in
+`frontend/.nvmrc` (`nvm use` picks it up). In development the page calls
+`/api/...` on the Vite dev server, which proxies to the API on port 8000 with
+the `/api` prefix removed (`frontend/vite.config.ts`), so no CORS is needed.
 
 ## Run
 
 ```sh
 make run   # API with auto-reload on http://127.0.0.1:8000 (try /health, /docs)
+make web   # frontend dev server on http://127.0.0.1:5173 (needs the API for live data)
+make dev   # both at once; Ctrl-C stops both
 ```
+
+The page at http://127.0.0.1:5173 shows the API and database status from
+`/health`.
 
 ## Test and check
 
 ```sh
-make check    # everything CI runs: ruff lint, ruff format check, mypy, import rules, pytest
-make format   # auto-format and auto-fix lint issues
+make check    # everything CI runs: ruff lint, ruff format check, mypy, import rules, pytest,
+              # frontend eslint and tsc
+make format   # auto-format and auto-fix lint issues (ruff, eslint --fix)
 make test     # just the tests (or: cd backend && uv run pytest path/to/test.py)
 ```
 

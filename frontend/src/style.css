@@ -1,0 +1,12 @@
+body {
+  font-family: system-ui, sans-serif;
+  margin: 2rem;
+}
+
+#status[data-state="ok"] {
+  color: green;
+}
+
+#status[data-state="error"] {
+  color: firebrick;
+}

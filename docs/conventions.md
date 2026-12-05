@@ -1,7 +1,6 @@
 # Conventions
 
-The frontend part is added in TROP-10. Commit and PR rules are in
-`docs/workflow.md`.
+Commit and PR rules are in `docs/workflow.md`.
 
 ## Python
 
@@ -23,6 +22,24 @@ The frontend part is added in TROP-10. Commit and PR rules are in
   clock as a dependency so tests control time.
 - **Pinned workarounds:** any version pin or constraint that works around a
   bug gets a comment saying what breaks and when to remove it.
+
+## TypeScript / frontend
+
+- **Version:** Node 26, pinned in `frontend/.nvmrc` and `engines` in
+  `frontend/package.json`. **Dependencies:** npm; `package-lock.json` is
+  committed. Add with `npm install --save-dev <pkg>` (or `--save` for runtime
+  code) from `frontend/`; CI installs with `npm ci`.
+- **No UI framework:** plain TypeScript and DOM APIs, minimal CSS.
+- **Types:** `tsc --noEmit` in strict mode (plus `noUncheckedIndexedAccess`).
+  Avoid `any`; data from the network is `unknown` until a runtime check
+  narrows it, never a blind cast.
+- **Linting:** ESLint flat config (`frontend/eslint.config.js`) with
+  typescript-eslint `strictTypeChecked`. `make format` runs `eslint --fix`.
+  No separate formatter.
+- **TypeScript is held at 6.0.x** (`~6.0.3`): typescript-eslint 8 supports
+  only `typescript <6.1`. Raise it once typescript-eslint's peer range
+  allows a newer TypeScript.
+- **Tests:** none yet. A test runner arrives with the first real client logic.
 
 ## Testing
 

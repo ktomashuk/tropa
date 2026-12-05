@@ -26,3 +26,21 @@ repos:
         language: system
         types: [python]
         files: ^backend/
+
+  # Frontend checks run from frontend/node_modules (cd frontend && npm ci first).
+  # Both check the whole frontend, since type errors can surface in files that
+  # were not changed.
+  - repo: local
+    hooks:
+      - id: eslint
+        name: eslint (frontend)
+        entry: npm --prefix frontend run lint
+        language: system
+        files: ^frontend/
+        pass_filenames: false
+      - id: tsc
+        name: tsc --noEmit (frontend)
+        entry: npm --prefix frontend run typecheck
+        language: system
+        files: ^frontend/
+        pass_filenames: false

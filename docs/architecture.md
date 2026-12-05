@@ -1,7 +1,7 @@
 # Architecture
 
-Clean architecture, kept lean. The client (TROP-10) section is added by its
-ticket.
+Clean architecture, kept lean. The backend layers are below; the client is
+described at the end.
 
 ## Layers
 
@@ -72,3 +72,10 @@ Schema changes go only through Alembic migrations. `GET /health` returns
 Resource production uses lazy settlement (snapshot + rate, no server tick loop)
 and row locking for spending. See `docs/specs/2026-12-04-tropa-mvp-design.md`
 §5.1 (settlement) and §5.3 (unit of work, locking). This section will point to the code once it exists.
+
+## Client
+
+`frontend/` is a Vite + plain TypeScript app (spec §5.5) that talks to the
+backend only over its JSON API. In development the Vite dev server proxies
+`/api/*` to the API on port 8000 and strips the `/api` prefix, so the page and
+the API share one origin and the backend needs no CORS.
