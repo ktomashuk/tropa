@@ -46,7 +46,7 @@ jobs:
         # npm ci: install exactly package-lock.json, fail if it is out of date
         run: npm ci
 
-      - name: Pre-commit hooks (hygiene + ruff), in case they were skipped locally
+      - name: Pre-commit hooks (hygiene, ruff, eslint, tsc), in case they were skipped locally
         run: uv run --project backend pre-commit run --all-files --show-diff-on-failure
 
       - name: Run all checks

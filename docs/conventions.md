@@ -37,7 +37,8 @@ Commit and PR rules are in `docs/workflow.md`.
   typescript-eslint `strictTypeChecked`. `make format` runs `eslint --fix`.
   No separate formatter.
 - **TypeScript is held at 6.0.x** (`~6.0.3`): typescript-eslint 8 supports
-  only `typescript <6.1`. Raise it once typescript-eslint supports TS 7.
+  only `typescript <6.1`. Raise it once typescript-eslint's peer range
+  allows a newer TypeScript.
 - **Tests:** none yet. A test runner arrives with the first real client logic.
 
 ## Testing
