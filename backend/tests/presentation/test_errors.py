@@ -1,7 +1,7 @@
 import logging
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
@@ -33,6 +33,10 @@ def make_app() -> FastAPI:
     @app.get("/test/conflict")
     async def conflict() -> None:
         raise ApiError(409, "conflict_x", "msg")
+
+    @app.get("/test/unknown-status")
+    async def unknown_status() -> None:
+        raise HTTPException(499, detail={"x": 1})
 
     return app
 
@@ -93,6 +97,7 @@ def test_unhandled_exception_is_logged(caplog: pytest.LogCaptureFixture) -> None
         client.get("/test/crash")
 
     logged = [r for r in caplog.records if r.name == "tropa.presentation.errors"]
+    assert len(logged) == 1
     assert logged[0].levelno == logging.ERROR
     assert logged[0].exc_info is not None
     assert isinstance(logged[0].exc_info[1], RuntimeError)
@@ -104,3 +109,13 @@ def test_api_error_returns_its_status_code_and_message() -> None:
 
     assert response.status_code == 409
     assert response.json() == {"error": {"code": "conflict_x", "message": "msg"}}
+
+
+def test_http_exception_with_unknown_status_and_non_str_detail() -> None:
+    with TestClient(make_app()) as client:
+        response = client.get("/test/unknown-status")
+
+    assert response.status_code == 499
+    error = response.json()["error"]
+    assert error["code"] == "http_499"
+    assert isinstance(error["message"], str)

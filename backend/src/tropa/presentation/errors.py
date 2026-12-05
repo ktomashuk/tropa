@@ -48,10 +48,18 @@ async def handle_api_error(request: Request, exc: ApiError) -> JSONResponse:
     return error_response(exc.status_code, exc.code, exc.message)
 
 
+def status_phrase(status_code: int) -> str:
+    """The standard reason phrase, or `HTTP <status>` for a status HTTPStatus doesn't know."""
+    try:
+        return HTTPStatus(status_code).phrase
+    except ValueError:
+        return f"HTTP {status_code}"
+
+
 async def handle_http_exception(request: Request, exc: HTTPException) -> JSONResponse:
     """Starlette's HTTPException, which also covers FastAPI's and the router's own 404/405."""
     code = HTTP_ERROR_CODES.get(exc.status_code, f"http_{exc.status_code}")
-    message = exc.detail if isinstance(exc.detail, str) else HTTPStatus(exc.status_code).phrase
+    message = exc.detail if isinstance(exc.detail, str) else status_phrase(exc.status_code)
     return error_response(exc.status_code, code, message, headers=exc.headers)
 
 
