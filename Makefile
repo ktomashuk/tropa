@@ -49,14 +49,16 @@ format:
 run:
 	$(UV) uvicorn tropa.presentation.app:create_app --factory --reload
 
+# Runs vite directly instead of `npm run dev`: npm's `sh -c vite` does not
+# pass a TERM on, so vite would be left running. `exec` makes vite make's own
+# child. Keep this in step with the `dev` script in frontend/package.json.
 web:
-	$(NPM) run dev
+	cd frontend && exec ./node_modules/.bin/vite
 
 # Starts both servers in the background of one shell and waits. Ctrl-C
 # reaches every process in the foreground group, so both servers stop. On
 # INT/TERM/exit the trap also TERMs the two sub-makes, never make's caller.
-# Known gaps: a TERM to make alone leaves vite running (npm's `sh -c vite`
-# does not pass it on), and if one server exits the other keeps running.
+# Known gap: if one server exits, the other keeps running.
 dev:
 	$(MAKE) run & a=$$!; $(MAKE) web & b=$$!; \
 	trap 'kill $$a $$b 2>/dev/null' INT TERM EXIT; wait
