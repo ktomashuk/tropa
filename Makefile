@@ -2,7 +2,7 @@
 BACKEND := backend
 UV := uv run --directory $(BACKEND)
 
-.PHONY: help check lint format-check types imports test format run db-up migrate
+.PHONY: help check lint format-check types imports test format run db-up db-down migrate
 
 help:
 	@echo "make check   - everything CI runs: lint, format check, types, import rules, tests"
@@ -10,6 +10,7 @@ help:
 	@echo "make format  - auto-format and auto-fix lint issues"
 	@echo "make run     - start the API with auto-reload on http://127.0.0.1:8000"
 	@echo "make db-up   - start the local Postgres (docker compose) and wait until healthy"
+	@echo "make db-down - stop the local Postgres (keeps its data)"
 	@echo "make migrate - apply database migrations (alembic upgrade head)"
 
 check: lint format-check types imports test
@@ -38,6 +39,9 @@ run:
 
 db-up:
 	docker compose up -d --wait db
+
+db-down:
+	docker compose down
 
 migrate:
 	$(UV) alembic upgrade head

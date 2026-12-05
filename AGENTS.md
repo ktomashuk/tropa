@@ -34,6 +34,7 @@ Pre-commit runs the fast checks; CI runs `make check` on every PR and push to
 
 ```sh
 make db-up     # Postgres 16 from docker-compose.yml on localhost:5432, waits until healthy
+make db-down   # stop it; the data volume is kept
 make migrate   # alembic upgrade head
 ```
 
