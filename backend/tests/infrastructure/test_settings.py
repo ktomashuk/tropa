@@ -40,6 +40,16 @@ def test_test_env_without_database_url_uses_compose_default(
     assert settings.database_url == DEV_DATABASE_URL
 
 
+def test_dev_env_with_whitespace_database_url_uses_compose_default(
+    clean_env: pytest.MonkeyPatch,
+) -> None:
+    clean_env.setenv("TROPA_DATABASE_URL", " ")
+
+    settings = Settings()
+
+    assert settings.database_url == DEV_DATABASE_URL
+
+
 def test_prod_env_without_database_url_fails_naming_the_variable(
     clean_env: pytest.MonkeyPatch,
 ) -> None:
@@ -49,9 +59,12 @@ def test_prod_env_without_database_url_fails_naming_the_variable(
         Settings()
 
 
-def test_prod_env_with_empty_database_url_fails(clean_env: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("blank_url", ["", " ", "\t\n"])
+def test_prod_env_with_blank_database_url_fails(
+    clean_env: pytest.MonkeyPatch, blank_url: str
+) -> None:
     clean_env.setenv("TROPA_ENV", "prod")
-    clean_env.setenv("TROPA_DATABASE_URL", "")
+    clean_env.setenv("TROPA_DATABASE_URL", blank_url)
 
     with pytest.raises(ValidationError, match="TROPA_DATABASE_URL"):
         Settings()

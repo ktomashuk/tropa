@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="TROPA_", env_file=".env", extra="ignore")
 
     env: Literal["dev", "test", "prod"] = "dev"
-    # Empty means "not set": the validator below fills in DEV_DATABASE_URL or, in prod, fails.
+    # Blank means "not set": the validator below fills in DEV_DATABASE_URL or, in prod, fails.
     database_url: str = ""
 
     @model_validator(mode="before")
@@ -22,7 +22,11 @@ class Settings(BaseSettings):
     def _default_database_url_outside_prod(cls, data: object) -> object:
         # pydantic-settings merges env vars, .env and init kwargs into one dict keyed by
         # field name (`env`, `database_url`) before this runs; values are still raw.
-        if not isinstance(data, dict) or data.get("database_url"):
+        if not isinstance(data, dict):
+            return data
+        url = data.get("database_url")
+        # Whitespace-only counts as unset; non-str values are left for field validation.
+        if url is not None and (not isinstance(url, str) or url.strip()):
             return data
         if data.get("env") == "prod":
             raise ValueError("TROPA_DATABASE_URL must be set when TROPA_ENV=prod")
