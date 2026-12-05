@@ -6,6 +6,10 @@ export type HealthStatus =
   // e.g. the proxy's 502/504 when the backend is down. DB status is unknown.
   | { kind: "api-error" };
 
+// A backend that accepts the connection but never answers must not leave the
+// page on "Checking…" forever.
+const HEALTH_TIMEOUT_MS = 5000;
+
 interface HealthBody {
   status: "ok";
   db: "ok" | "error";
@@ -21,13 +25,14 @@ function isHealthBody(value: unknown): value is HealthBody {
 
 export async function checkHealth(url = "/api/health"): Promise<HealthStatus> {
   try {
-    const response = await fetch(url);
+    const response = await fetch(url, { signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS) });
     // 503 is a real answer from the backend (database down), so read the body
     // for any status code and trust only a well-formed health body.
     const body: unknown = await response.json();
     return isHealthBody(body) ? { kind: "ok", db: body.db } : { kind: "api-error" };
   } catch {
-    // Network failure or a body that is not JSON.
+    // Network failure, timeout (the abort rejects fetch or json()), or a body
+    // that is not JSON.
     return { kind: "api-error" };
   }
 }
