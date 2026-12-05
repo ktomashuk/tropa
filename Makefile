@@ -52,10 +52,13 @@ run:
 web:
 	$(NPM) run dev
 
-# Runs both servers in one shell. On Ctrl-C the EXIT trap kills the whole
-# process group (make, uvicorn, vite), so nothing is left running.
+# Starts both servers in the background of one shell and waits. On Ctrl-C or
+# a TERM to make, the trap TERMs just those two sub-makes (which stop their
+# servers); it never signals make's caller. If one server exits, the other
+# keeps running.
 dev:
-	trap 'kill 0' EXIT; $(MAKE) run & $(MAKE) web & wait
+	$(MAKE) run & a=$$!; $(MAKE) web & b=$$!; \
+	trap 'kill $$a $$b 2>/dev/null' INT TERM EXIT; wait
 
 db-up:
 	docker compose up -d --wait db
