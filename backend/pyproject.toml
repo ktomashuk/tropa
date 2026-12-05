@@ -4,7 +4,11 @@ version = "0.1.0"
 description = "Tropa: a cooperative idle game backend"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
     "fastapi>=0.165.1",
+    "pydantic-settings>=2.16.4",
+    "sqlalchemy[asyncio]>=2.1.9",
     "uvicorn[standard]>=0.55.0",
 ]
 
@@ -33,10 +37,14 @@ select = [
     "RUF",     # ruff-specific
 ]
 
+[tool.ruff.lint.per-file-ignores]
+# Revisions start from a template that imports `op` and `sa`; keep them even when unused.
+"migrations/versions/*" = ["F401"]
+
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["src", "tests"]
+files = ["src", "tests", "migrations"]
 mypy_path = ["src", "tests"]
 # tests/ mirrors src/ without __init__.py files; same-named test modules must not clash
 explicit_package_bases = true
@@ -73,4 +81,5 @@ dev = [
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
+    "testcontainers[postgres]>=4.15.0",
 ]

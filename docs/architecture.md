@@ -1,7 +1,7 @@
 # Architecture
 
-Clean architecture, kept lean. Persistence (TROP-9) and the client (TROP-10)
-sections are added by their tickets.
+Clean architecture, kept lean. The client (TROP-10) section is added by its
+ticket.
 
 ## Layers
 
@@ -48,6 +48,24 @@ Both rules are checked by **import-linter** (contracts in
 
 `tropa.presentation.app:create_app()` builds the FastAPI app (an app factory, so tests
 get a fresh app each time). `make run` serves it with uvicorn.
+
+## Persistence
+
+PostgreSQL 16 through SQLAlchemy 2 in async mode with the asyncpg driver
+(`postgresql+asyncpg://` URLs).
+
+| Piece | Where |
+|---|---|
+| Settings (`TROPA_DATABASE_URL`, …) | `infrastructure/settings.py` (pydantic-settings, `TROPA_` prefix) |
+| Engine, session factory, DB ping | `infrastructure/db.py` |
+| Wiring | `create_app(settings=None)` builds the engine, puts `engine` and `session_factory` on `app.state`, and disposes the engine on shutdown |
+| Migrations | Alembic in `backend/migrations/` (`make migrate`); `env.py` reads the URL from settings |
+| Local database | `docker-compose.yml` (`make db-up`) |
+| Test database | a testcontainers Postgres per test session with migrations applied (`database_url` fixture in `backend/tests/conftest.py`) |
+
+Schema changes go only through Alembic migrations. `GET /health` returns
+`{"status": "ok", "db": "ok"}`, or `"db": "error"` with status 503 when
+`SELECT 1` fails or takes longer than 2 seconds.
 
 ## Key mechanics
 

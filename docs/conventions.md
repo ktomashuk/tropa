@@ -35,8 +35,13 @@ The frontend part is added in TROP-10. Commit and PR rules are in
   test.
 - **Unit vs integration:** domain and application logic get fast unit tests
   with fakes. Database behaviour (queries, locking, migrations) is tested
-  against a real Postgres (set up in TROP-9). Don't mock SQLAlchemy.
-- **API tests:** use `fastapi.testclient.TestClient(create_app())`.
+  against a real Postgres: request the `database_url` fixture from
+  `backend/tests/conftest.py`. Don't mock SQLAlchemy.
+- **API tests:** use
+  `with TestClient(create_app(Settings(database_url=...))) as client:`.
+  The `with` block keeps one event loop for the whole client (pooled asyncpg
+  connections are bound to it; without it requests can fail with "Event loop
+  is closed") and runs the lifespan, which disposes the engine.
 - **Concurrency:** anything that spends or changes shared state gets a test
   that runs parallel requests against a real database and asserts exactly the
   expected winners, no negative balances and no lost updates (spec §5.6).
