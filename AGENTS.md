@@ -43,8 +43,10 @@ make migrate   # alembic upgrade head
 Configuration comes from `TROPA_*` environment variables
 (`tropa.infrastructure.settings`). The defaults match `docker-compose.yml`, so
 no `.env` is needed locally; to override, copy `backend/.env.example` to
-`backend/.env` (gitignored). New migration: `cd backend && uv run alembic
-revision -m "<what>"`.
+`backend/.env` (gitignored). `TROPA_ENV` (`dev` | `test` | `prod`, default
+`dev`) selects the environment; in `prod` there is no default database URL, so
+startup fails unless `TROPA_DATABASE_URL` is set. New migration:
+`cd backend && uv run alembic revision -m "<what>"`.
 
 **Docker must be running for `make check`.** The tests start their own
 throwaway Postgres with testcontainers (independent of `make db-up`); without
