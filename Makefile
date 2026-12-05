@@ -52,10 +52,11 @@ run:
 web:
 	$(NPM) run dev
 
-# Starts both servers in the background of one shell and waits. On Ctrl-C or
-# a TERM to make, the trap TERMs just those two sub-makes (which stop their
-# servers); it never signals make's caller. If one server exits, the other
-# keeps running.
+# Starts both servers in the background of one shell and waits. Ctrl-C
+# reaches every process in the foreground group, so both servers stop. On
+# INT/TERM/exit the trap also TERMs the two sub-makes, never make's caller.
+# Known gaps: a TERM to make alone leaves vite running (npm's `sh -c vite`
+# does not pass it on), and if one server exits the other keeps running.
 dev:
 	$(MAKE) run & a=$$!; $(MAKE) web & b=$$!; \
 	trap 'kill $$a $$b 2>/dev/null' INT TERM EXIT; wait
