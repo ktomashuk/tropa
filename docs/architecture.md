@@ -67,6 +67,32 @@ Schema changes go only through Alembic migrations. `GET /health` returns
 `{"status": "ok", "db": "ok"}`, or `"db": "error"` with status 503 when
 `SELECT 1` fails or takes longer than 2 seconds.
 
+## Errors
+
+Every error response has one JSON shape:
+
+```json
+{"error": {"code": "<snake_case>", "message": "<human text>"}}
+```
+
+Validation errors (422 `validation_error`) add `"details"`: FastAPI's list of field errors.
+`presentation/errors.py` installs the exception handlers (`install_error_handlers`,
+called in `create_app`):
+
+| Raised | Status | `code` |
+|---|---|---|
+| `ApiError(status_code, code, message)` | as given | as given |
+| `HTTPException` (incl. unknown route / wrong method) | its status | `not_found` (404), `method_not_allowed` (405), else `http_<status>` |
+| `RequestValidationError` (bad body, query, …) | 422 | `validation_error`, plus `details` |
+| anything else | 500 | `internal_error`; generic message, the exception is logged, never put in the body |
+
+Routes raise `ApiError` for their own errors. Domain and application code
+raise their own exceptions and know nothing about HTTP; they are mapped to
+status codes and error codes only in `presentation/`.
+
+`GET /health` is the exception: its 503 keeps the `{"status": "ok", "db": "error"}`
+body, because it is a status report, not a failed action.
+
 ## Key mechanics
 
 Resource production uses lazy settlement (snapshot + rate, no server tick loop)

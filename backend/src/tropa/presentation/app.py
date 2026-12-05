@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from tropa.infrastructure.db import create_engine, create_session_factory
 from tropa.infrastructure.settings import Settings
 from tropa.presentation import health
+from tropa.presentation.errors import install_error_handlers
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -21,5 +22,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Tropa", lifespan=lifespan)
     app.state.engine = engine
     app.state.session_factory = create_session_factory(engine)
+    install_error_handlers(app)
     app.include_router(health.router)
     return app
