@@ -49,7 +49,47 @@ Commit and PR rules are in `docs/workflow.md`.
   `tests/domain/`, …). Test files are `test_<module>.py`; test names say the
   behaviour: `test_spend_fails_when_balance_too_low`.
 - **Shape:** arrange / act / assert, separated by blank lines; one behaviour per
-  test.
+  test, with inputs varied through `parametrize` (see below), not one function
+  per input.
+- **Test our behaviour, not the language or framework:** don't test that frozen
+  dataclasses are equal and hashable, enums have values or Pydantic rejects
+  wrong types. Counter-example: `test_display_name_is_equal_and_hashable_by_value`
+  only checks what `@dataclass(frozen=True)` already guarantees.
+- **Name the bug it catches:** before writing a test, ask "what realistic change
+  to our code would make this fail?"; if there is none, don't write it.
+  Do: `test_spend_fails_when_balance_too_low` (catches a missing balance check).
+  Don't: a test that `AuthProvider.TELEGRAM == "telegram"`.
+- **One case per rule or branch, plus boundaries:** cover each rule or branch
+  once, and each limit just inside and just outside; more inputs through the
+  same branch add review cost, not coverage. Example: the display name length
+  limit is tested at 32 (accepted) and 33 (rejected), not at 33, 40 and 100.
+- **Same behaviour, different inputs: one table.** Use a single
+  `pytest.mark.parametrize` with `ids`, not near-identical functions.
+  Instead of ten `test_from_telegram_*` functions that each call
+  `DisplayName.from_telegram(...)` and assert `.value`:
+
+  ```python
+  @pytest.mark.parametrize(
+      ("first", "last", "username", "expected"),
+      [
+          ("Ann", "Lee", None, "Ann Lee"),
+          ("  ", None, "ann_l", "ann_l"),
+          ("  ", "  ", "   ", "Player 42"),
+          ("a" * 31 + " " + "b" * 8, None, None, "a" * 31),
+      ],
+      ids=["first-and-last", "username-fallback", "id-fallback", "truncation-strips-space"],
+  )
+  def test_from_telegram_picks_display_name(
+      first: str, last: str | None, username: str | None, expected: str
+  ) -> None:
+      assert DisplayName.from_telegram(first, last, username, 42).value == expected
+  ```
+
+- **Depth follows risk:** contracts like "never raises", spending and
+  concurrency (see **Concurrency** below), and auth get thorough coverage;
+  plain data holders get none. Example: `DisplayName.from_telegram` promises
+  never to raise, so every fallback and the truncation edge are covered;
+  `ExternalIdentity` is a frozen dataclass with no logic and needs no test.
 - **Unit vs integration:** domain and application logic get fast unit tests
   with fakes. Database behaviour (queries, locking, migrations) is tested
   against a real Postgres: request the `database_url` fixture from
