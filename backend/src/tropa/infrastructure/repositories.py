@@ -19,7 +19,10 @@ class SqlUsers:
             user_id = await self._create(identity, display_name)
             if user_id is not None:
                 return User(user_id, display_name)
-            row = await self._find(identity)  # a concurrent first sign-in won the race
+            # A concurrent first sign-in won the race. Needs READ COMMITTED (Postgres' default):
+            # this new statement sees the winner's committed row. Under REPEATABLE READ or
+            # SERIALIZABLE the ON CONFLICT above raises a serialization error instead.
+            row = await self._find(identity)
             if row is None:
                 raise RuntimeError(f"Identity {identity} conflicted but cannot be found")
         if identity.provider is AuthProvider.TELEGRAM:  # Telegram is the source of truth
