@@ -58,11 +58,12 @@ Commit and PR rules are in `docs/workflow.md`.
 - **Name the bug it catches:** before writing a test, ask "what realistic change
   to our code would make this fail?"; if there is none, don't write it.
   Do: `test_spend_fails_when_balance_too_low` (catches a missing balance check).
-  Don't: a test that `AuthProvider.TELEGRAM == "telegram"`.
+  Don't: a test that `AuthProvider.TELEGRAM == "telegram"` (a persisted value is
+  pinned by the repository round-trip test, not by an enum test).
 - **One case per rule or branch, plus boundaries:** cover each rule or branch
   once, and each limit just inside and just outside; more inputs through the
   same branch add review cost, not coverage. Example: the display name length
-  limit is tested at 32 (accepted) and 33 (rejected), not at 33, 40 and 100.
+  limit is tested at 32 (accepted) and 33 (rejected), not also at 40, 100, ….
 - **Same behaviour, different inputs: one table.** Use a single
   `pytest.mark.parametrize` with `ids`, not near-identical functions.
   Instead of ten `test_from_telegram_*` functions that each call
@@ -72,8 +73,8 @@ Commit and PR rules are in `docs/workflow.md`.
   @pytest.mark.parametrize(
       ("first", "last", "username", "expected"),
       [
-          ("Ann", "Lee", None, "Ann Lee"),
-          ("  ", None, "ann_l", "ann_l"),
+          ("Ann", "Lee", "ann_l", "Ann Lee"),
+          ("  ", None, "  ann_l  ", "ann_l"),
           ("  ", "  ", "   ", "Player 42"),
           ("a" * 31 + " " + "b" * 8, None, None, "a" * 31),
       ],
