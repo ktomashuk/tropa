@@ -79,8 +79,9 @@ PostgreSQL 16 through SQLAlchemy 2 in async mode with the asyncpg driver
 | Test database | a testcontainers Postgres per test session with migrations applied (`database_url` fixture in `backend/tests/conftest.py`; `empty_database_url` truncates all tables first, for tests that write rows) |
 
 Schema changes go only through Alembic migrations. SQLAlchemy models live in
-`infrastructure/orm.py`; `migrations/env.py` uses their metadata, and a test
-fails if the migrations and the models drift apart. `GET /health` returns
+`infrastructure/orm.py`; `migrations/env.py` uses their metadata. A test runs
+`alembic check`, which catches drift in tables, columns, types, keys and indexes,
+but not CHECK constraints or server defaults (test those directly). `GET /health` returns
 `{"status": "ok", "db": "ok"}`, or `"db": "error"` with status 503 when
 `SELECT 1` fails or takes longer than 2 seconds.
 
