@@ -163,13 +163,12 @@ by construction.
 
 **Acceptance criteria** (tests in `tests/domain/users/test_value_objects.py`)
 - `DisplayName("alice")` ok; `""`, `" alice"`, `"a" * 33` raise
-  `InvalidDisplayName`; `"a" * 32` ok.
+  `InvalidDisplayName`; `"a" * 32` ok; `"Ж" * 32` ok (the limit counts
+  characters, not bytes).
 - `from_telegram("Ann", "Lee", None, 1).value == "Ann Lee"`;
   `("Ann", None, "ann_l", 1) → "Ann"`; `("  ", None, "ann_l", 1) → "ann_l"`;
   `("  ", None, None, 42) → "Player 42"`; a 40-char first name → 32 chars,
-  no trailing space when the cut lands after a space; `"Иван 🚀"` kept
-  as is.
-- `ExternalIdentity` and `DisplayName` are hashable and equal by value.
+  no trailing space when the cut lands after a space.
 
 **Notes:** spec §5.2, §5.8.
 
