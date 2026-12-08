@@ -6,6 +6,7 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from tropa.infrastructure.orm import Base
 from tropa.infrastructure.settings import Settings
 
 config = context.config
@@ -15,8 +16,7 @@ config = context.config
 if config.config_file_name is not None and config.attributes.get("configure_logger", True):
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
-# No ORM metadata yet (no domain tables); set this when models exist for autogenerate.
-target_metadata = None
+target_metadata = Base.metadata
 
 
 def database_url() -> str:
