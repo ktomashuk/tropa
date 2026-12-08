@@ -59,7 +59,7 @@ Commit and PR rules are in `docs/workflow.md`.
   to our code would make this fail?"; if there is none, don't write it.
   Do: `test_spend_fails_when_balance_too_low` (catches a missing balance check).
   Don't: a test that `AuthProvider.TELEGRAM == "telegram"` (a persisted value is
-  pinned by the repository round-trip test, not by an enum test).
+  pinned by a repository round-trip test, not by an enum test).
 - **One case per rule or branch, plus boundaries:** cover each rule or branch
   once, and each limit just inside and just outside; more inputs through the
   same branch add review cost, not coverage. Example: the display name length
