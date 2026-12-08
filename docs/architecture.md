@@ -44,6 +44,21 @@ Both rules are checked by **import-linter** (contracts in
 | talk to the database, Telegram, environment | `infrastructure/`, behind an interface defined in `application/` |
 | add an HTTP endpoint | `presentation/` router, registered in `presentation/app.py` (`create_app`) |
 
+## Domain layout
+
+`domain/` has one package per concept (`domain/users/`, later `domain/games/`,
+`domain/production/`), split by type inside:
+
+| Module | Holds |
+|---|---|
+| `entities.py` | objects with identity (`User`) |
+| `value_objects.py` | immutable values, equal by value and valid by construction (`UserId`, `DisplayName`, `ExternalIdentity`), plus their constants |
+| `errors.py` | the concept's domain exceptions (`InvalidDisplayName`) |
+
+A `domain/shared/` package appears only when a value object is genuinely used
+by several concepts. Not used: top-level `entities/` / `value_objects/`
+folders (one concept spread over several folders) or one file per class.
+
 ## Application entry point
 
 `tropa.presentation.app:create_app()` builds the FastAPI app (an app factory, so tests
