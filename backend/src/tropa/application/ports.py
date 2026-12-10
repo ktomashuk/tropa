@@ -28,12 +28,32 @@ class Users(Protocol):
     async def get(self, user_id: UserId) -> User | None: ...
 
 
+class SessionTokens(Protocol):
+    async def issue(self, user_id: UserId, expires_at: datetime) -> str:
+        """A new secret token that signs in `user_id` until `expires_at`."""
+        ...
+
+    async def resolve(self, token: str, now: datetime) -> UserId | None:
+        """The token's user; None if the token is unknown, revoked or expired.
+
+        A token is expired from `now == expires_at` on.
+        """
+        ...
+
+    async def revoke(self, token: str) -> None:
+        """End this session only. Does nothing if the token is unknown."""
+        ...
+
+
 class UnitOfWork(Protocol):
     """One transaction per use case. Leaving `async with` without `commit()` rolls back."""
 
-    # Read-only, so implementations may narrow it to their concrete repository type.
+    # Read-only, so implementations may narrow them to their concrete repository types.
     @property
     def users(self) -> Users: ...
+
+    @property
+    def sessions(self) -> SessionTokens: ...
 
     async def __aenter__(self) -> Self: ...
 

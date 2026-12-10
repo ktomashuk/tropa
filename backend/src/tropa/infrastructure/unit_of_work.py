@@ -3,7 +3,7 @@ from typing import Self
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from tropa.infrastructure.repositories import SqlUsers
+from tropa.infrastructure.repositories import SqlSessionTokens, SqlUsers
 
 
 class SqlUnitOfWork:
@@ -19,6 +19,10 @@ class SqlUnitOfWork:
     @property
     def users(self) -> SqlUsers:
         return SqlUsers(self._active_session())
+
+    @property
+    def sessions(self) -> SqlSessionTokens:
+        return SqlSessionTokens(self._active_session())
 
     async def __aenter__(self) -> Self:
         if self._session is not None:
