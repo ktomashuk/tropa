@@ -76,11 +76,38 @@ PostgreSQL 16 through SQLAlchemy 2 in async mode with the asyncpg driver
 | Wiring | `create_app(settings=None)` builds the engine, puts `engine` and `session_factory` on `app.state`, and disposes the engine on shutdown |
 | Migrations | Alembic in `backend/migrations/` (`make migrate`); `env.py` reads the URL from settings |
 | Local database | `docker-compose.yml` (`make db-up`) |
-| Test database | a testcontainers Postgres per test session with migrations applied (`database_url` fixture in `backend/tests/conftest.py`) |
+| Test database | a testcontainers Postgres per test session with migrations applied (`database_url` fixture in `backend/tests/conftest.py`; `empty_database_url` truncates all tables first, for tests that write rows) |
 
-Schema changes go only through Alembic migrations. `GET /health` returns
+Schema changes go only through Alembic migrations. SQLAlchemy models live in
+`infrastructure/orm.py`; `migrations/env.py` uses their metadata. A test runs
+`alembic check`, which catches drift in tables, columns, types, keys and indexes,
+but not CHECK constraints or server defaults (test those directly). `GET /health` returns
 `{"status": "ok", "db": "ok"}`, or `"db": "error"` with status 503 when
 `SELECT 1` fails or takes longer than 2 seconds.
+
+## Ports and unit of work
+
+Use cases depend on interfaces (`typing.Protocol`) in `application/ports.py`:
+`Clock`, `UnitOfWork` and the repositories it exposes (`Users`). Infrastructure
+implements them (`SystemClock`, `SqlUnitOfWork`, `SqlUsers`) and maps database
+rows to domain objects, so no SQLAlchemy type crosses into `application/`.
+
+- **One unit of work per request, one transaction per use case.** `SqlUnitOfWork`
+  opens one `AsyncSession` in `__aenter__` and builds the repositories on it.
+  Use cases may run one after another on it, but not nested: entering it while
+  active raises, and so does using it outside `async with`.
+- **Explicit commit.** Writes persist only if the use case calls
+  `await uow.commit()` inside the `async with` block. Leaving the block
+  without it (normally or by an exception) rolls back.
+- **Tests:** use cases run against `FakeUnitOfWork` and in-memory repositories
+  (`tests/application/fakes.py`; `committed` shows whether `commit()` was called).
+  Repositories and `SqlUnitOfWork` are tested against real Postgres.
+
+```python
+async with self._uow as uow:
+    user = await uow.users.get_or_create_by_identity(identity, display_name)
+    await uow.commit()
+```
 
 ## Errors
 

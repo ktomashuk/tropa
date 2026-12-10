@@ -23,8 +23,12 @@ def create_engine(database_url: str) -> AsyncEngine:
 
 
 def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
-    """Session factory; `expire_on_commit=False` so objects stay usable after commit."""
-    return async_sessionmaker(engine, expire_on_commit=False)
+    """Session factory.
+
+    `expire_on_commit=False`: objects stay usable after commit.
+    `close_resets_only=False`: a closed session raises instead of starting a new transaction.
+    """
+    return async_sessionmaker(engine, expire_on_commit=False, close_resets_only=False)
 
 
 async def is_reachable(engine: AsyncEngine) -> bool:
