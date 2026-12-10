@@ -1,10 +1,14 @@
+import hashlib
+import secrets
+from datetime import datetime
+
 from sqlalchemy import delete, insert, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tropa.domain.users.entities import User
 from tropa.domain.users.value_objects import AuthProvider, DisplayName, ExternalIdentity, UserId
-from tropa.infrastructure.orm import AuthIdentityRow, UserRow
+from tropa.infrastructure.orm import AuthIdentityRow, SessionRow, UserRow
 
 
 class SqlUsers:
@@ -72,3 +76,36 @@ class SqlUsers:
 
 def _to_user(row: UserRow) -> User:
     return User(UserId(row.id), DisplayName(row.display_name))
+
+
+class SqlSessionTokens:
+    """Opaque random tokens. Only their SHA-256 hash is stored, never the token itself."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def issue(self, user_id: UserId, expires_at: datetime) -> str:
+        token = secrets.token_urlsafe(32)
+        await self._session.execute(
+            insert(SessionRow).values(
+                token_hash=_hash_token(token), user_id=user_id, expires_at=expires_at
+            )
+        )
+        return token
+
+    async def resolve(self, token: str, now: datetime) -> UserId | None:
+        user_id = await self._session.scalar(
+            select(SessionRow.user_id).where(
+                SessionRow.token_hash == _hash_token(token), SessionRow.expires_at > now
+            )
+        )
+        return None if user_id is None else UserId(user_id)
+
+    async def revoke(self, token: str) -> None:
+        await self._session.execute(
+            delete(SessionRow).where(SessionRow.token_hash == _hash_token(token))
+        )
+
+
+def _hash_token(token: str) -> bytes:
+    return hashlib.sha256(token.encode()).digest()

@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from tropa.infrastructure.db import create_engine
 
-M1_TABLES = {"users", "auth_identities"}
+M1_TABLES = {"users", "auth_identities", "sessions"}
 PUBLIC_TABLES = text(
     "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'"
 )

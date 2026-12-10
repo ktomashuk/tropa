@@ -1,6 +1,8 @@
 import asyncio
+import hashlib
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
@@ -10,10 +12,12 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from tropa.domain.users.entities import User
 from tropa.domain.users.value_objects import AuthProvider, DisplayName, ExternalIdentity, UserId
 from tropa.infrastructure.db import create_engine, create_session_factory
-from tropa.infrastructure.orm import AuthIdentityRow, UserRow
+from tropa.infrastructure.orm import AuthIdentityRow, SessionRow, UserRow
 from tropa.infrastructure.unit_of_work import SqlUnitOfWork
 
 NUMBER_OF_RACERS = 10
+EXPIRES_AT = datetime(2026, 1, 2, tzinfo=UTC)
+BEFORE_EXPIRY = EXPIRES_AT - timedelta(microseconds=1)
 
 
 @asynccontextmanager
@@ -124,3 +128,98 @@ def test_concurrent_first_sign_ins_create_exactly_one_user(empty_database_url: s
 
     assert len(set(user_ids)) == 1
     assert (users, identities) == (1, 1)
+
+
+async def _create_user(factory: async_sessionmaker[AsyncSession]) -> UserId:
+    return (await _sign_in(factory, ExternalIdentity(AuthProvider.DEV, "ann"), "ann")).id
+
+
+async def _issue(factory: async_sessionmaker[AsyncSession], user_id: UserId) -> str:
+    async with SqlUnitOfWork(factory) as uow:
+        token = await uow.session_tokens.issue(user_id, EXPIRES_AT)
+        await uow.commit()
+    return token
+
+
+async def _resolve(
+    factory: async_sessionmaker[AsyncSession], token: str, now: datetime = BEFORE_EXPIRY
+) -> UserId | None:
+    async with SqlUnitOfWork(factory) as uow:
+        return await uow.session_tokens.resolve(token, now)
+
+
+async def _revoke(factory: async_sessionmaker[AsyncSession], token: str) -> None:
+    async with SqlUnitOfWork(factory) as uow:
+        await uow.session_tokens.revoke(token)
+        await uow.commit()
+
+
+@pytest.mark.parametrize(
+    ("now", "is_valid"),
+    [(BEFORE_EXPIRY, True), (EXPIRES_AT, False)],
+    ids=["microsecond-before-expiry", "at-expiry"],
+)
+def test_session_token_resolves_to_its_user_until_expiry(
+    empty_database_url: str, now: datetime, is_valid: bool
+) -> None:
+    async def scenario() -> tuple[UserId, UserId | None]:
+        async with _session_factory(empty_database_url) as factory:
+            user_id = await _create_user(factory)
+            token = await _issue(factory, user_id)
+            return user_id, await _resolve(factory, token, now)
+
+    user_id, resolved = asyncio.run(scenario())
+
+    assert resolved == (user_id if is_valid else None)
+
+
+def test_one_user_can_have_several_sessions(empty_database_url: str) -> None:
+    async def scenario() -> tuple[UserId, list[str], list[UserId | None]]:
+        async with _session_factory(empty_database_url) as factory:
+            user_id = await _create_user(factory)
+            tokens = [await _issue(factory, user_id), await _issue(factory, user_id)]
+            return user_id, tokens, [await _resolve(factory, token) for token in tokens]
+
+    user_id, tokens, resolved = asyncio.run(scenario())
+
+    assert tokens[0] != tokens[1]
+    assert resolved == [user_id, user_id]
+
+
+def test_revoke_ends_only_the_given_session(empty_database_url: str) -> None:
+    async def scenario() -> tuple[UserId, UserId | None, UserId | None]:
+        async with _session_factory(empty_database_url) as factory:
+            user_id = await _create_user(factory)
+            revoked = await _issue(factory, user_id)
+            other = await _issue(factory, user_id)
+            await _revoke(factory, revoked)
+            return user_id, await _resolve(factory, revoked), await _resolve(factory, other)
+
+    user_id, revoked_user, other_user = asyncio.run(scenario())
+
+    assert revoked_user is None
+    assert other_user == user_id
+
+
+def test_unknown_session_token_resolves_to_none_and_can_be_revoked(
+    empty_database_url: str,
+) -> None:
+    async def scenario() -> UserId | None:
+        async with _session_factory(empty_database_url) as factory:
+            await _revoke(factory, "unknown")  # must not raise
+            return await _resolve(factory, "unknown")
+
+    assert asyncio.run(scenario()) is None
+
+
+def test_only_the_hash_of_a_session_token_is_stored(empty_database_url: str) -> None:
+    async def scenario() -> tuple[str, bytes]:
+        async with _session_factory(empty_database_url) as factory:
+            token = await _issue(factory, await _create_user(factory))
+            async with factory() as session:
+                return token, (await session.scalars(select(SessionRow.token_hash))).one()
+
+    token, stored = asyncio.run(scenario())
+
+    assert stored == hashlib.sha256(token.encode()).digest()
+    assert stored != token.encode()

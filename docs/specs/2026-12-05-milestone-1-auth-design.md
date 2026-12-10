@@ -330,7 +330,7 @@ backend/src/tropa/
 **Unit of work**
 
 - Protocol in `application/ports.py`: async context manager exposing `users`
-  and `sessions` repositories and `commit()`. One instance per request, one
+  and `session_tokens` repositories and `commit()`. One instance per request, one
   transaction per use case.
 - **Explicit commit**: leaving the `async with` block without `commit()` rolls
   back. A forgotten commit writes nothing and tests catch it immediately; it
@@ -350,7 +350,7 @@ async def __call__(self, name: str) -> LoginResult:
         user = await uow.users.get_or_create_by_identity(
             ExternalIdentity(AuthProvider.DEV, display_name.value), display_name
         )
-        token = await uow.sessions.issue(user.id, self._clock.now() + DEV_SESSION_TTL)
+        token = await uow.session_tokens.issue(user.id, self._clock.now() + DEV_SESSION_TTL)
         await uow.commit()
     return LoginResult(token, ...)
 ```
