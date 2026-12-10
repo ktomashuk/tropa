@@ -13,7 +13,7 @@ from tropa.infrastructure.db import create_engine, create_session_factory
 from tropa.infrastructure.orm import AuthIdentityRow, UserRow
 from tropa.infrastructure.unit_of_work import SqlUnitOfWork
 
-RACERS = 10
+NUMBER_OF_RACERS = 10
 
 
 @asynccontextmanager
@@ -111,8 +111,10 @@ def test_concurrent_first_sign_ins_create_exactly_one_user(empty_database_url: s
 
     async def scenario() -> tuple[list[UserId], int | None, int | None]:
         async with _session_factory(empty_database_url) as factory:
-            start = asyncio.Barrier(RACERS)
-            user_ids = await asyncio.gather(*(sign_in(factory, start) for _ in range(RACERS)))
+            start = asyncio.Barrier(NUMBER_OF_RACERS)
+            user_ids = await asyncio.gather(
+                *(sign_in(factory, start) for _ in range(NUMBER_OF_RACERS))
+            )
             async with factory() as session:
                 users = await session.scalar(select(func.count()).select_from(UserRow))
                 identities = await session.scalar(select(func.count()).select_from(AuthIdentityRow))
