@@ -88,9 +88,11 @@ but not CHECK constraints or server defaults (test those directly). `GET /health
 ## Ports and unit of work
 
 Use cases depend on interfaces (`typing.Protocol`) in `application/ports.py`:
-`Clock`, `UnitOfWork` and the repositories it exposes (`Users`). Infrastructure
-implements them (`SystemClock`, `SqlUnitOfWork`, `SqlUsers`) and maps database
-rows to domain objects, so no SQLAlchemy type crosses into `application/`.
+`Clock`, `UnitOfWork` and the repositories it exposes (`Users`, `SessionTokens`).
+Infrastructure implements them (`SystemClock`, `SqlUnitOfWork`, `SqlUsers`,
+`SqlSessionTokens`) and maps database rows to domain objects, so no SQLAlchemy
+type crosses into `application/`. `SqlSessionTokens` stores only the SHA-256 hash
+of a session token, never the token itself.
 
 - **One unit of work per request, one transaction per use case.** `SqlUnitOfWork`
   opens one `AsyncSession` in `__aenter__` and builds the repositories on it.
