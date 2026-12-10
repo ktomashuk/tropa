@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from uuid import uuid4
 
@@ -17,7 +17,7 @@ RACERS = 10
 
 
 @asynccontextmanager
-async def _session_factory(database_url: str) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+async def _session_factory(database_url: str) -> AsyncGenerator[async_sessionmaker[AsyncSession]]:
     # The default pool (5 + 10 overflow) gives every racer its own connection.
     engine = create_engine(database_url)
     try:
