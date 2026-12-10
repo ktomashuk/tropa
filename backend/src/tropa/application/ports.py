@@ -31,7 +31,9 @@ class Users(Protocol):
 class UnitOfWork(Protocol):
     """One transaction per use case. Leaving `async with` without `commit()` rolls back."""
 
-    users: Users
+    # Read-only, so implementations may narrow it to their concrete repository type.
+    @property
+    def users(self) -> Users: ...
 
     async def __aenter__(self) -> Self: ...
 

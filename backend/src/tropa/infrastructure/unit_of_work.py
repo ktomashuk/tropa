@@ -3,14 +3,13 @@ from typing import Self
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from tropa.application.ports import Users
 from tropa.infrastructure.repositories import SqlUsers
 
 
 class SqlUnitOfWork:
     """One `AsyncSession`, one transaction. Anything not committed is rolled back on exit."""
 
-    users: Users
+    users: SqlUsers
     _session: AsyncSession
 
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
