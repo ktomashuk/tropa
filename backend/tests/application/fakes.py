@@ -47,13 +47,18 @@ class FakeUnitOfWork:
     """Hands out the given repositories and records whether `commit()` was called.
 
     Writes are not rolled back: tests assert on `committed` instead.
+    Nesting raises, as in `SqlUnitOfWork`, so a use case that nests fails its unit tests too.
     """
 
     def __init__(self, users: FakeUsers | None = None) -> None:
         self.users = users or FakeUsers()
         self.committed = False
+        self._active = False
 
     async def __aenter__(self) -> Self:
+        if self._active:
+            raise RuntimeError("Unit of work is already active: it cannot be nested or shared")
+        self._active = True
         return self
 
     async def __aexit__(
@@ -62,7 +67,7 @@ class FakeUnitOfWork:
         exc: BaseException | None,
         tb: TracebackType | None,
     ) -> None:
-        pass
+        self._active = False
 
     async def commit(self) -> None:
         self.committed = True

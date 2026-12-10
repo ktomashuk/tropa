@@ -94,6 +94,8 @@ rows to domain objects, so no SQLAlchemy type crosses into `application/`.
 
 - **One unit of work per request, one transaction per use case.** `SqlUnitOfWork`
   opens one `AsyncSession` in `__aenter__` and builds the repositories on it.
+  Use cases may run one after another on it, but not nested: entering it while
+  active raises, and so does using it outside `async with`.
 - **Explicit commit.** Writes persist only if the use case calls
   `await uow.commit()` inside the `async with` block. Leaving the block
   without it (normally or by an exception) rolls back.
