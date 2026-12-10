@@ -21,7 +21,7 @@ class SqlUnitOfWork:
         return SqlUsers(self._active_session())
 
     @property
-    def sessions(self) -> SqlSessionTokens:
+    def session_tokens(self) -> SqlSessionTokens:
         return SqlSessionTokens(self._active_session())
 
     async def __aenter__(self) -> Self:

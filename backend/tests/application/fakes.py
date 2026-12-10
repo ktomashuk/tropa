@@ -72,10 +72,10 @@ class FakeUnitOfWork:
     """
 
     def __init__(
-        self, users: FakeUsers | None = None, sessions: FakeSessionTokens | None = None
+        self, users: FakeUsers | None = None, session_tokens: FakeSessionTokens | None = None
     ) -> None:
         self.users = users or FakeUsers()
-        self.sessions = sessions or FakeSessionTokens()
+        self.session_tokens = session_tokens or FakeSessionTokens()
         self.committed = False
         self._active = False
 

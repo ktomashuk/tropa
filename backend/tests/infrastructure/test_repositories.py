@@ -136,7 +136,7 @@ async def _create_user(factory: async_sessionmaker[AsyncSession]) -> UserId:
 
 async def _issue(factory: async_sessionmaker[AsyncSession], user_id: UserId) -> str:
     async with SqlUnitOfWork(factory) as uow:
-        token = await uow.sessions.issue(user_id, EXPIRES_AT)
+        token = await uow.session_tokens.issue(user_id, EXPIRES_AT)
         await uow.commit()
     return token
 
@@ -145,12 +145,12 @@ async def _resolve(
     factory: async_sessionmaker[AsyncSession], token: str, now: datetime = BEFORE_EXPIRY
 ) -> UserId | None:
     async with SqlUnitOfWork(factory) as uow:
-        return await uow.sessions.resolve(token, now)
+        return await uow.session_tokens.resolve(token, now)
 
 
 async def _revoke(factory: async_sessionmaker[AsyncSession], token: str) -> None:
     async with SqlUnitOfWork(factory) as uow:
-        await uow.sessions.revoke(token)
+        await uow.session_tokens.revoke(token)
         await uow.commit()
 
 
