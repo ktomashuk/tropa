@@ -3,12 +3,12 @@ from collections.abc import Callable
 from datetime import timedelta
 
 import pytest
-from application.fakes import FakeClock, FakeUnitOfWork
 
 from tropa.application.auth import CurrentUser, DevLogin, LoginResult, Logout
 from tropa.application.errors import Unauthenticated
 from tropa.domain.users.errors import InvalidDisplayName
 from tropa.domain.users.value_objects import DisplayName
+from tropa_testing.fakes import FakeClock, FakeUnitOfWork
 
 
 def test_dev_login_issues_a_30_day_session_and_commits() -> None:
