@@ -5,7 +5,7 @@ from datetime import timedelta
 import pytest
 from application.fakes import FakeClock, FakeUnitOfWork
 
-from tropa.application.auth import CurrentUser, DevLogin, LoginResult
+from tropa.application.auth import CurrentUser, DevLogin, LoginResult, Logout
 from tropa.application.errors import Unauthenticated
 from tropa.domain.users.errors import InvalidDisplayName
 from tropa.domain.users.value_objects import DisplayName
@@ -85,3 +85,24 @@ def test_current_user_rejects_token_without_a_live_session_and_user(
 
     with pytest.raises(Unauthenticated):
         asyncio.run(CurrentUser(uow, clock)(token))
+
+
+def test_logout_ends_the_session_and_commits() -> None:
+    login_uow, clock = FakeUnitOfWork(), FakeClock()
+    login = asyncio.run(DevLogin(login_uow, clock)("alice"))
+    uow = FakeUnitOfWork(login_uow.users, login_uow.session_tokens)
+
+    asyncio.run(Logout(uow)(login.token))
+
+    assert uow.committed
+    with pytest.raises(Unauthenticated):
+        asyncio.run(CurrentUser(uow, clock)(login.token))
+
+
+def test_logout_twice_does_not_raise() -> None:
+    uow, clock = FakeUnitOfWork(), FakeClock()
+    login = asyncio.run(DevLogin(uow, clock)("alice"))
+    logout = Logout(uow)
+
+    asyncio.run(logout(login.token))
+    asyncio.run(logout(login.token))

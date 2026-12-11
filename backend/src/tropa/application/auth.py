@@ -53,3 +53,15 @@ class CurrentUser:
         if user is None:
             raise Unauthenticated("Not signed in or the session has expired")
         return user
+
+
+class Logout:
+    """End this session. Logging out an unknown, expired or revoked token is not an error."""
+
+    def __init__(self, uow: UnitOfWork) -> None:
+        self._uow = uow
+
+    async def __call__(self, token: str) -> None:
+        async with self._uow as uow:
+            await uow.session_tokens.revoke(token)
+            await uow.commit()
