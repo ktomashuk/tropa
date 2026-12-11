@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from tropa.application.errors import Unauthenticated
 from tropa.application.ports import Clock, UnitOfWork
 from tropa.domain.users.entities import User
 from tropa.domain.users.value_objects import AuthProvider, DisplayName, ExternalIdentity
@@ -36,3 +37,19 @@ class DevLogin:
             token = await uow.session_tokens.issue(user.id, expires_at)
             await uow.commit()
         return LoginResult(token, expires_at, user)
+
+
+class CurrentUser:
+    """The user a session token signs in. Read-only: never commits."""
+
+    def __init__(self, uow: UnitOfWork, clock: Clock) -> None:
+        self._uow = uow
+        self._clock = clock
+
+    async def __call__(self, token: str) -> User:
+        async with self._uow as uow:
+            user_id = await uow.session_tokens.resolve(token, self._clock.now())
+            user = None if user_id is None else await uow.users.get(user_id)
+        if user is None:
+            raise Unauthenticated("Not signed in or the session has expired")
+        return user

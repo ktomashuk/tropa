@@ -1,10 +1,12 @@
 import asyncio
+from collections.abc import Callable
 from datetime import timedelta
 
 import pytest
 from application.fakes import FakeClock, FakeUnitOfWork
 
-from tropa.application.auth import DevLogin
+from tropa.application.auth import CurrentUser, DevLogin, LoginResult
+from tropa.application.errors import Unauthenticated
 from tropa.domain.users.errors import InvalidDisplayName
 from tropa.domain.users.value_objects import DisplayName
 
@@ -45,3 +47,41 @@ def test_dev_login_rejects_blank_name_without_committing() -> None:
 
     assert not uow.committed
     assert not uow.users.by_id
+
+
+def test_current_user_returns_the_signed_in_user() -> None:
+    uow, clock = FakeUnitOfWork(), FakeClock()
+    login = asyncio.run(DevLogin(uow, clock)("alice"))
+
+    user = asyncio.run(CurrentUser(uow, clock)(login.token))
+
+    assert user == login.user
+
+
+def _expire_session(uow: FakeUnitOfWork, clock: FakeClock, login: LoginResult) -> str:
+    clock.current += timedelta(days=30)
+    return login.token
+
+
+def _use_unknown_token(uow: FakeUnitOfWork, clock: FakeClock, login: LoginResult) -> str:
+    return "garbage"
+
+
+def _delete_user(uow: FakeUnitOfWork, clock: FakeClock, login: LoginResult) -> str:
+    del uow.users.by_id[login.user.id]
+    return login.token
+
+
+@pytest.mark.parametrize(
+    "invalidate",
+    [_expire_session, _use_unknown_token, _delete_user],
+    ids=["expired-session", "unknown-token", "user-gone"],
+)
+def test_current_user_rejects_token_without_a_live_session_and_user(
+    invalidate: Callable[[FakeUnitOfWork, FakeClock, LoginResult], str],
+) -> None:
+    uow, clock = FakeUnitOfWork(), FakeClock()
+    token = invalidate(uow, clock, asyncio.run(DevLogin(uow, clock)("alice")))
+
+    with pytest.raises(Unauthenticated):
+        asyncio.run(CurrentUser(uow, clock)(token))
