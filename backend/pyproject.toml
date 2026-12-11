@@ -52,6 +52,8 @@ explicit_package_bases = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --import-mode=importlib"
+# lets use-case tests import shared test helpers as `application.fakes`, as mypy_path does
+pythonpath = ["tests"]
 
 [tool.importlinter]
 root_package = "tropa"

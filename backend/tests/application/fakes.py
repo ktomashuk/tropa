@@ -5,7 +5,6 @@ from types import TracebackType
 from typing import Self
 from uuid import uuid4
 
-from tropa.application.ports import UnitOfWork
 from tropa.domain.users.entities import User
 from tropa.domain.users.value_objects import AuthProvider, DisplayName, ExternalIdentity, UserId
 
@@ -95,7 +94,3 @@ class FakeUnitOfWork:
 
     async def commit(self) -> None:
         self.committed = True
-
-
-# mypy checks that the fake satisfies the port; no use case exercises it yet.
-_: UnitOfWork = FakeUnitOfWork()
