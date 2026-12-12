@@ -73,7 +73,7 @@ PostgreSQL 16 through SQLAlchemy 2 in async mode with the asyncpg driver
 |---|---|
 | Settings (`TROPA_DATABASE_URL`, …) | `infrastructure/settings.py` (pydantic-settings, `TROPA_` prefix) |
 | Engine, session factory, DB ping | `infrastructure/db.py` |
-| Wiring | `create_app(settings=None)` builds the engine, puts `engine` and `session_factory` on `app.state`, and disposes the engine on shutdown |
+| Wiring | `create_app(settings=None, *, clock=None)` builds the engine and session factory, puts `engine` (for `/health`) and `services` (see Dependency injection) on `app.state`, and disposes the engine on shutdown |
 | Migrations | Alembic in `backend/migrations/` (`make migrate`); `env.py` reads the URL from settings |
 | Local database | `docker-compose.yml` (`make db-up`) |
 | Test database | a testcontainers Postgres per test session with migrations applied (`database_url` fixture in `backend/tests/conftest.py`; `empty_database_url` truncates all tables first, for tests that write rows) |
@@ -112,6 +112,26 @@ async with self._uow as uow:
     user = await uow.users.get_or_create_by_identity(identity, display_name)
     await uow.commit()
 ```
+
+## Dependency injection
+
+A hand-written composition root plus FastAPI `Depends`; no DI container.
+
+- **App-wide objects** are built once in `create_app` (the composition root):
+  settings, clock (`SystemClock` unless one is passed) and session factory go
+  into a frozen `Services` dataclass on `app.state.services`.
+- **Per-request objects** come from small provider functions in
+  `presentation/dependencies.py`: `get_uow` (one `SqlUnitOfWork` per request)
+  and one provider per use case (`get_dev_login`, …). Routes declare the use
+  case they need with `Depends`.
+- **Use cases are plain classes:** dependencies in `__init__`, input in
+  `__call__`.
+- **Protected routes** declare `user: Annotated[User, Depends(current_user)]`.
+  It reads `Authorization: Bearer <token>` (via `bearer_token`) and answers
+  401 `unauthorized` if the header is missing or malformed or the session is
+  unknown, revoked or expired.
+- **Tests** control time with `create_app(settings, clock=FakeClock(...))`;
+  `app.dependency_overrides` stays available for anything else.
 
 ## Errors
 
