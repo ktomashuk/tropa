@@ -46,8 +46,10 @@ Commit and PR rules are in `docs/workflow.md`.
 - **Test-first:** write the failing test, see it fail for the right reason,
   then implement.
 - **Layout:** `backend/tests/` mirrors `src/tropa/` (`tests/presentation/`,
-  `tests/domain/`, …). Test files are `test_<module>.py`; test names say the
-  behaviour: `test_spend_fails_when_balance_too_low`.
+  `tests/domain/`, …); shared test helpers such as fakes live in
+  `tests/tropa_testing/` and are imported as `tropa_testing.<module>`. Test
+  files are `test_<module>.py`; test names say the behaviour:
+  `test_spend_fails_when_balance_too_low`.
 - **Shape:** arrange / act / assert, separated by blank lines; one behaviour per
   test, with inputs varied through `parametrize` (see below), not one function
   per input.

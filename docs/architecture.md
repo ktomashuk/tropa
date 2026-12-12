@@ -102,7 +102,9 @@ of a session token, never the token itself.
   `await uow.commit()` inside the `async with` block. Leaving the block
   without it (normally or by an exception) rolls back.
 - **Tests:** use cases run against `FakeUnitOfWork` and in-memory repositories
-  (`tests/application/fakes.py`; `committed` shows whether `commit()` was called).
+  (`tests/tropa_testing/fakes.py`, imported as `from tropa_testing.fakes import ...`;
+  `committed` shows whether `commit()` was called). Shared test helpers live in
+  `tests/tropa_testing/`.
   Repositories and `SqlUnitOfWork` are tested against real Postgres.
 
 ```python

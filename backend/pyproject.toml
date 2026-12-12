@@ -25,6 +25,8 @@ build-backend = "uv_build"
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# first-party roots for import sorting: `tropa` and the `tropa_testing` test helpers
+src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = [
@@ -52,6 +54,8 @@ explicit_package_bases = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --import-mode=importlib"
+# makes the shared test helpers in tests/tropa_testing/ importable, as mypy_path does
+pythonpath = ["tests"]
 
 [tool.importlinter]
 root_package = "tropa"
