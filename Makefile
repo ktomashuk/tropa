@@ -11,7 +11,7 @@ help:
 	@echo "               frontend lint and types"
 	@echo "  single steps: make lint | format-check | types | imports | test | lint-web | types-web"
 	@echo "make format  - auto-format and auto-fix lint issues (backend and frontend)"
-	@echo "make run     - start the API with auto-reload on http://127.0.0.1:8000"
+	@echo "make run     - start the API with auto-reload and dev login on http://127.0.0.1:8000"
 	@echo "make web     - start the frontend dev server on http://127.0.0.1:5173"
 	@echo "make dev     - start both (API + frontend); Ctrl-C stops both"
 	@echo "make db-up   - start the local Postgres (docker compose) and wait until healthy"
@@ -46,8 +46,9 @@ format:
 	$(UV) ruff check --fix .
 	$(NPM) run lint:fix
 
+# Dev login (POST /auth/dev) is on for local runs; it is off by default and refused in prod.
 run:
-	$(UV) uvicorn tropa.presentation.app:create_app --factory --reload
+	TROPA_DEV_LOGIN=1 $(UV) uvicorn tropa.presentation.app:create_app --factory --reload
 
 # Runs vite directly instead of `npm run dev`: npm's `sh -c vite` does not
 # pass a TERM on, so vite would be left running. `exec` makes vite make's own
