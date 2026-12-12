@@ -32,7 +32,8 @@ def assert_unauthorized(response: Response) -> None:
 
 
 def test_dev_login_returns_session_and_same_name_is_same_user(empty_database_url: str) -> None:
-    with make_client(empty_database_url) as client:
+    now = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
+    with make_client(empty_database_url, clock=FakeClock(now)) as client:
         first = client.post("/auth/dev", json={"name": "alice"})
         second = client.post("/auth/dev", json={"name": "alice"})
 
@@ -40,7 +41,7 @@ def test_dev_login_returns_session_and_same_name_is_same_user(empty_database_url
     body = first.json()
     assert set(body) == {"token", "expires_at", "user"}
     assert body["token"]
-    assert datetime.fromisoformat(body["expires_at"]) > datetime.now(UTC)
+    assert datetime.fromisoformat(body["expires_at"]) == now + timedelta(days=30)
     assert body["user"]["display_name"] == "alice"
     assert second.json()["user"]["id"] == body["user"]["id"]
     assert second.json()["token"] != body["token"]
