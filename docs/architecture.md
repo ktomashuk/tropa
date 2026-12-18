@@ -177,8 +177,8 @@ Every error response has one JSON shape:
 ```
 
 Request validation errors from FastAPI (422 `validation_error`) add `"details"`: its list of
-field errors. A route may also raise `validation_error` for a domain rule (e.g. a blank display
-name) without `details`, so clients must not rely on `details` being present.
+field errors. A mapped domain error (e.g. `InvalidDisplayName`, below) may also answer
+`validation_error`, without `details`, so clients must not rely on `details` being present.
 `presentation/errors.py` installs the exception handlers (`install_error_handlers`,
 called in `create_app`):
 
