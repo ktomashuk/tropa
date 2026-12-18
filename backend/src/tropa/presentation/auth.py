@@ -3,9 +3,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel
 
-from tropa.application.auth import DevLogin, Logout
+from tropa.application.auth import log_in_with_dev_name, log_out
+from tropa.application.ports import UnitOfWork
 from tropa.domain.users.errors import InvalidDisplayName
-from tropa.presentation.dependencies import bearer_token, get_dev_login, get_logout
+from tropa.presentation.dependencies import Services, bearer_token, get_services, get_uow
 from tropa.presentation.errors import ApiError
 from tropa.presentation.schemas import LoginOut, UserOut
 
@@ -20,11 +21,13 @@ class DevLoginIn(BaseModel):
 
 @dev_router.post("/auth/dev")
 async def dev_login(
-    body: DevLoginIn, use_case: Annotated[DevLogin, Depends(get_dev_login)]
+    body: DevLoginIn,
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
+    services: Annotated[Services, Depends(get_services)],
 ) -> LoginOut:
-    """Sign in by name, for local development: the same name is the same user."""
+    """Log in by name, for local development: the same name is the same user."""
     try:
-        result = await use_case(body.name)
+        result = await log_in_with_dev_name(uow, services.clock, name=body.name)
     except InvalidDisplayName as exc:
         raise ApiError(422, "validation_error", str(exc)) from exc
     return LoginOut(
@@ -35,7 +38,7 @@ async def dev_login(
 @router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout(
     token: Annotated[str, Depends(bearer_token)],
-    use_case: Annotated[Logout, Depends(get_logout)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
 ) -> None:
     """End this session. An unknown or already ended token is not an error."""
-    await use_case(token)
+    await log_out(uow, token=token)

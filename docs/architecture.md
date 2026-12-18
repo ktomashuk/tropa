@@ -152,11 +152,12 @@ A hand-written composition root plus FastAPI `Depends`; no DI container.
   settings, clock (`SystemClock` unless one is passed) and session factory go
   into a frozen `Services` dataclass on `app.state.services`.
 - **Per-request objects** come from small provider functions in
-  `presentation/dependencies.py`: `get_uow` (one `SqlUnitOfWork` per request)
-  and one provider per use case (`get_dev_login`, …). Routes declare the use
-  case they need with `Depends`.
-- **Use cases are plain classes:** dependencies in `__init__`, input in
-  `__call__`.
+  `presentation/dependencies.py`: `get_services` (the `Services` above) and
+  `get_uow` (one `SqlUnitOfWork` per request). There are no per-use-case
+  providers.
+- **Routes call use-case functions directly** with the ports they get from
+  those providers, as in [Use cases](#use-cases):
+  `await log_out(uow, token=token)`.
 - **Protected routes** declare `user: Annotated[User, Depends(current_user)]`.
   It reads `Authorization: Bearer <token>` (via `bearer_token`) and answers
   401 `unauthorized` if the header is missing or malformed or the session is
