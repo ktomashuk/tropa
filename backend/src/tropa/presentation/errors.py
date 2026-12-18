@@ -13,10 +13,23 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
+from tropa.application.errors import InvalidTelegramData, TelegramDataExpired, Unauthenticated
+from tropa.domain.users.errors import InvalidDisplayName
+
 logger = logging.getLogger(__name__)
 
 # Codes for HTTPException statuses that have a name; any other status becomes `http_<status>`.
 HTTP_ERROR_CODES = {404: "not_found", 405: "method_not_allowed"}
+
+# Domain and application errors that reach HTTP, as (status, code); the message is str(exc), so
+# it must be safe to show. A subclass gets its nearest mapped base's row unless it has its own.
+# Never add built-in bases such as ValueError: anything unmapped stays a 500 `internal_error`.
+ERROR_RESPONSES: Mapping[type[Exception], tuple[int, str]] = {
+    InvalidDisplayName: (422, "validation_error"),
+    Unauthenticated: (401, "unauthorized"),
+    InvalidTelegramData: (401, "invalid_telegram_data"),
+    TelegramDataExpired: (401, "telegram_data_expired"),
+}
 
 
 class ApiError(Exception):
@@ -45,6 +58,14 @@ def error_response(
 
 async def handle_api_error(_request: Request, exc: ApiError) -> JSONResponse:
     return error_response(exc.status_code, exc.code, exc.message)
+
+
+async def handle_mapped_error(_request: Request, exc: Exception) -> JSONResponse:
+    """A row of ERROR_RESPONSES, found along the MRO the way Starlette picked this handler."""
+    status_code, code = next(
+        ERROR_RESPONSES[base] for base in type(exc).__mro__ if base in ERROR_RESPONSES
+    )
+    return error_response(status_code, code, str(exc))
 
 
 def status_phrase(status_code: int) -> str:
@@ -82,4 +103,6 @@ def install_error_handlers(app: FastAPI) -> None:
     app.exception_handler(ApiError)(handle_api_error)
     app.exception_handler(HTTPException)(handle_http_exception)
     app.exception_handler(RequestValidationError)(handle_validation_error)
+    for error_type in ERROR_RESPONSES:
+        app.exception_handler(error_type)(handle_mapped_error)
     app.exception_handler(Exception)(handle_unexpected_error)
