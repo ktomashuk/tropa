@@ -12,6 +12,7 @@ def clean_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> pytest.MonkeyP
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("TROPA_ENV", raising=False)
     monkeypatch.delenv("TROPA_DATABASE_URL", raising=False)
+    monkeypatch.delenv("TROPA_DEV_LOGIN", raising=False)
     return monkeypatch
 
 
@@ -103,3 +104,24 @@ def test_prod_env_from_dotenv_file_without_database_url_fails(
 
     with pytest.raises(ValidationError, match="TROPA_DATABASE_URL"):
         Settings()
+
+
+def test_dev_login_is_off_by_default(clean_env: pytest.MonkeyPatch) -> None:
+    settings = Settings()
+
+    assert settings.dev_login is False
+
+
+def test_dev_login_is_read_from_env(clean_env: pytest.MonkeyPatch) -> None:
+    clean_env.setenv("TROPA_DEV_LOGIN", "1")
+
+    settings = Settings()
+
+    assert settings.dev_login is True
+
+
+def test_prod_env_with_dev_login_fails(clean_env: pytest.MonkeyPatch) -> None:
+    with pytest.raises(ValidationError, match="TROPA_DEV_LOGIN"):
+        Settings(
+            env="prod", database_url="postgresql+asyncpg://u:p@db.example:5432/x", dev_login=True
+        )

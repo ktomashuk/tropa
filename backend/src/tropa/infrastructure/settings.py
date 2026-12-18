@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Literal, Self
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     env: Literal["dev", "test", "prod"] = "dev"
     # Blank means "not set": the validator below fills in DEV_DATABASE_URL or, in prod, fails.
     database_url: str = ""
+    # Enables POST /auth/dev (sign in as anyone by name). Never allowed in prod.
+    dev_login: bool = False
 
     @model_validator(mode="before")
     @classmethod
@@ -31,3 +33,9 @@ class Settings(BaseSettings):
         if data.get("env") == "prod":
             raise ValueError("TROPA_DATABASE_URL must be set when TROPA_ENV=prod")
         return {**data, "database_url": DEV_DATABASE_URL}
+
+    @model_validator(mode="after")
+    def _no_dev_login_in_prod(self) -> Self:
+        if self.env == "prod" and self.dev_login:
+            raise ValueError("TROPA_DEV_LOGIN must not be enabled when TROPA_ENV=prod")
+        return self

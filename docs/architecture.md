@@ -73,7 +73,7 @@ PostgreSQL 16 through SQLAlchemy 2 in async mode with the asyncpg driver
 |---|---|
 | Settings (`TROPA_DATABASE_URL`, …) | `infrastructure/settings.py` (pydantic-settings, `TROPA_` prefix) |
 | Engine, session factory, DB ping | `infrastructure/db.py` |
-| Wiring | `create_app(settings=None)` builds the engine, puts `engine` and `session_factory` on `app.state`, and disposes the engine on shutdown |
+| Wiring | `create_app(settings=None, *, clock=None)` builds the engine and session factory, puts `engine` (for `/health`) and `services` (see Dependency injection) on `app.state`, and disposes the engine on shutdown |
 | Migrations | Alembic in `backend/migrations/` (`make migrate`); `env.py` reads the URL from settings |
 | Local database | `docker-compose.yml` (`make db-up`) |
 | Test database | a testcontainers Postgres per test session with migrations applied (`database_url` fixture in `backend/tests/conftest.py`; `empty_database_url` truncates all tables first, for tests that write rows) |
@@ -144,6 +144,30 @@ async def log_out(uow: UnitOfWork, *, token: str) -> None:
         await uow.commit()
 ```
 
+## Dependency injection
+
+A hand-written composition root plus FastAPI `Depends`; no DI container.
+
+- **App-wide objects** are built once in `create_app` (the composition root):
+  settings, clock (`SystemClock` unless one is passed) and session factory go
+  into a frozen `Services` dataclass on `app.state.services`.
+- **Per-request objects** come from small provider functions in
+  `presentation/dependencies.py`: `get_services` (the `Services` above) and
+  `get_uow` (one `SqlUnitOfWork` per request). There are no per-use-case
+  providers.
+- **Routes call use-case functions directly** with the ports they get from
+  those providers, as in [Use cases](#use-cases):
+  `await log_out(uow, token=token)`.
+- **Request and response models** (pydantic) live in `presentation/schemas.py`,
+  named `<Something>InputModel` / `<Something>OutputModel`
+  (`DevLoginInputModel`, `UserOutputModel`).
+- **Protected routes** declare `user: Annotated[User, Depends(current_user)]`.
+  It reads `Authorization: Bearer <token>` (via `bearer_token`) and answers
+  401 `unauthorized` if the header is missing or malformed or the session is
+  unknown, revoked or expired.
+- **Tests** control time with `create_app(settings, clock=FakeClock(...))`;
+  `app.dependency_overrides` stays available for anything else.
+
 ## Errors
 
 Every error response has one JSON shape:
@@ -152,7 +176,9 @@ Every error response has one JSON shape:
 {"error": {"code": "<snake_case>", "message": "<human text>"}}
 ```
 
-Validation errors (422 `validation_error`) add `"details"`: FastAPI's list of field errors.
+Request validation errors from FastAPI (422 `validation_error`) add `"details"`: its list of
+field errors. A route may also raise `validation_error` for a domain rule (e.g. a blank display
+name) without `details`, so clients must not rely on `details` being present.
 `presentation/errors.py` installs the exception handlers (`install_error_handlers`,
 called in `create_app`):
 

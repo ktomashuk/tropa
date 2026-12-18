@@ -45,7 +45,9 @@ Configuration comes from `TROPA_*` environment variables
 no `.env` is needed locally; to override, copy `backend/.env.example` to
 `backend/.env` (gitignored). `TROPA_ENV` (`dev` | `test` | `prod`, default
 `dev`) selects the environment; in `prod` there is no default database URL, so
-startup fails unless `TROPA_DATABASE_URL` is set. New migration:
+startup fails unless `TROPA_DATABASE_URL` is set. `TROPA_DEV_LOGIN` (default
+off) enables `POST /auth/dev`, signing in as anyone by name; `make run` and
+`make dev` turn it on, and startup fails if it is on in `prod`. New migration:
 `cd backend && uv run alembic revision -m "<what>"`.
 
 **Docker must be running for `make check`.** The tests start their own
