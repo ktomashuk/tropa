@@ -16,7 +16,7 @@ backend/src/tropa/
 | Layer | Holds | May import |
 |---|---|---|
 | `domain` | Game rules as plain Python: no I/O, no frameworks, no clock calls | standard library only |
-| `application` | One class or function per use case; orchestrates domain objects through interfaces (`typing.Protocol`) | `domain` |
+| `application` | One module-level `async def` per use case (see [Use cases](#use-cases)); orchestrates domain objects through interfaces (`typing.Protocol`) | `domain` |
 | `infrastructure` | Concrete implementations of application interfaces | `application`, `domain`, any library |
 | `presentation` | HTTP: parse request → call a use case → map result/error to a response. Also the composition root that wires infrastructure into use cases. | everything below |
 
@@ -108,9 +108,40 @@ of a session token, never the token itself.
   Repositories and `SqlUnitOfWork` are tested against real Postgres.
 
 ```python
-async with self._uow as uow:
+async with uow:
     user = await uow.users.get_or_create_by_identity(identity, display_name)
     await uow.commit()
+```
+
+## Use cases
+
+Every use case follows the same shape, so a new one reads like the existing ones.
+
+- **A use case is a module-level `async def`**, not a class. Use cases are
+  grouped by area in `application/<area>.py` (`application/auth.py`). Helpers
+  shared between use cases are private module-level functions (`_name`).
+- **Name:** an imperative verb phrase for what the user or system does
+  (`log_in_with_dev_name`, `authenticate`, `log_out`); never a noun. Use one
+  vocabulary per concept: "log in"/"log out", not "sign in". Variants are
+  named `<verb>_with_<how>` (e.g. a later `log_in_with_telegram`).
+- **Signature:** dependencies (ports from `application/ports.py`) first,
+  positional; then `*`; then the input as keyword-only arguments. Call sites
+  read `log_out(uow, token=token)`.
+- **Transactions:** one `async with uow` block per use case; writes call
+  `await uow.commit()` explicitly; read-only use cases never commit.
+- **Results and errors:** return domain objects or a frozen `<Name>Result`
+  dataclass (`LoginResult`); raise domain or `application/errors.py` errors,
+  never HTTP ones. Mapping to HTTP stays in `presentation/` (see [Errors](#errors)).
+- **Docstring:** one line saying what it does and any non-obvious rule
+  (e.g. "logging out an unknown token is not an error").
+- **Tests:** call the function directly with fakes from `tropa_testing.fakes`.
+
+```python
+async def log_out(uow: UnitOfWork, *, token: str) -> None:
+    """End this session. Logging out an unknown, expired or revoked token is not an error."""
+    async with uow:
+        await uow.session_tokens.revoke(token)
+        await uow.commit()
 ```
 
 ## Dependency injection
