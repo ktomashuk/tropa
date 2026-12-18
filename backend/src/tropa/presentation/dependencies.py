@@ -10,7 +10,6 @@ from fastapi import Depends, Header, Request
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from tropa.application.auth import authenticate
-from tropa.application.errors import Unauthenticated
 from tropa.application.ports import Clock, UnitOfWork
 from tropa.domain.users.entities import User
 from tropa.infrastructure.settings import Settings
@@ -51,7 +50,4 @@ async def current_user(
     services: Annotated[Services, Depends(get_services)],
 ) -> User:
     """The logged-in user, or 401 `unauthorized`. Protected routes declare this dependency."""
-    try:
-        return await authenticate(uow, services.clock, token=token)
-    except Unauthenticated as exc:
-        raise ApiError(401, "unauthorized", str(exc)) from exc
+    return await authenticate(uow, services.clock, token=token)
