@@ -165,20 +165,23 @@ Interfaces (`typing.Protocol`):
 - `TelegramInitDataVerifier` — `verify(init_data: str) -> TelegramUser`
   (telegram id, first/last name, username, `auth_date`), raises
   `InvalidTelegramData` if the hash doesn't match or required fields are
-  missing. Freshness is **not** its job (see `TelegramLogin`).
+  missing. Freshness is **not** its job (see `log_in_with_telegram`).
 
 Use cases:
 
-- `DevLogin(name)` → find-or-create identity (`dev`, trimmed name) → issue a
-  session valid **30 days** → `(token, expires_at, user)`. Same name, same
-  user: that's how you fake two players locally.
-- `TelegramLogin(init_data)` → verify → reject if `now - auth_date > 24h`
+- `log_in_with_dev_name(uow, clock, *, name)` → find-or-create identity
+  (`dev`, trimmed name) → issue a session valid **30 days** →
+  `(token, expires_at, user)`. Same name, same user: that's how you fake two
+  players locally.
+- `log_in_with_telegram(uow, clock, verifier, *, init_data)` → verify →
+  reject if `now - auth_date > 24h`
   (`TelegramDataExpired`) → find-or-create identity (`telegram`, user id),
   display name = `first_name [last_name]`, falling back to `username`, then
   to `Player <telegram id>` (§5.2) → issue
   a session valid **24 hours**.
-- `CurrentUser(token)` → resolve → load user → `User`, or `Unauthenticated`.
-- `Logout(token)` → revoke. Logging out an already-invalid token is not an
+- `authenticate(uow, clock, *, token)` → resolve → load user → `User`, or
+  `Unauthenticated`.
+- `log_out(uow, *, token)` → revoke. Logging out an already-invalid token is not an
   error (idempotent).
 
 Lifetimes are constants in one place (`DEV_SESSION_TTL`,
@@ -220,7 +223,7 @@ All JSON. Token travels as `Authorization: Bearer <token>`.
 | `POST /auth/logout` | bearer | 204 | 401 `unauthorized` if no bearer header at all |
 
 - A FastAPI dependency `current_user` reads the bearer token, runs
-  `CurrentUser`, and raises the 401. Later milestones just declare it.
+  `authenticate`, and raises the 401. Later milestones just declare it.
 - **Error shape** for every error, including FastAPI's own 404/405/422 and
   unhandled 500s (`internal_error`, no details leaked):
   `{"error": {"code": "<snake_case>", "message": "<human text>"}}`. 422 may
@@ -289,7 +292,8 @@ backend/src/tropa/
       errors.py          InvalidDisplayName
   application/
     ports.py             Clock, UnitOfWork, Users, SessionTokens, TelegramInitDataVerifier
-    auth.py              DevLogin, TelegramLogin, CurrentUser, Logout (+ TTL constants, auth errors)
+    errors.py            Unauthenticated, InvalidTelegramData, TelegramDataExpired
+    auth.py              log_in_with_dev_name, log_in_with_telegram, authenticate, log_out (+ TTL constants)
   infrastructure/
     orm.py               SQLAlchemy models
     repositories.py      SqlUsers, SqlSessionTokens
@@ -297,7 +301,7 @@ backend/src/tropa/
     telegram.py          HmacTelegramInitDataVerifier
     clock.py             SystemClock
   presentation/
-    dependencies.py      Services, get_uow, use-case providers, current_user
+    dependencies.py      Services, get_uow, current_user
     errors.py            error shape + exception handlers
     auth.py, me.py       routers
 ```
@@ -310,6 +314,10 @@ backend/src/tropa/
   folders) and one file per class.
 - **Application: a module per concept** (`auth.py`, later `games.py`); ports
   stay in one `ports.py` until it grows.
+- **Auth errors live in `application/errors.py`**, not in `auth.py` next to
+  the use cases: the Telegram verifier in infrastructure raises
+  `InvalidTelegramData`, so the errors must be importable without the use
+  cases (changed in TROP-19).
 
 **Dependency injection — hand-written composition root + FastAPI `Depends`**
 
@@ -317,11 +325,11 @@ backend/src/tropa/
   — settings, clock (default `SystemClock`), Telegram verifier (or none if no
   bot token), session factory — into a plain `Services` dataclass on
   `app.state`.
-- Per-request objects (a unit of work, use cases) come from small `Depends`
-  provider functions in `presentation/dependencies.py`. Routes declare the use
-  case they need.
-- Use cases are plain classes: dependencies in `__init__`, input in
-  `__call__`.
+- Per-request `Depends` providers in `presentation/dependencies.py` supply
+  `Services` and the unit of work only. Routes call the use-case functions
+  directly; there are no per-use-case providers.
+- Use cases are plain async functions: ports first, input keyword-only; see
+  [`docs/architecture.md` "Use cases"](../architecture.md#use-cases).
 - API tests control time with `create_app(settings, clock=FakeClock(...))`;
   `app.dependency_overrides` stays available for anything else.
 - Not chosen: a DI container (dishka, dependency-injector). Another framework
@@ -344,15 +352,16 @@ backend/src/tropa/
   it hides the transaction boundary in the HTTP layer.
 
 ```python
-async def __call__(self, name: str) -> LoginResult:
+async def log_in_with_dev_name(uow: UnitOfWork, clock: Clock, *, name: str) -> LoginResult:
     display_name = DisplayName(name.strip())
-    async with self._uow as uow:
+    async with uow:
         user = await uow.users.get_or_create_by_identity(
             ExternalIdentity(AuthProvider.DEV, display_name.value), display_name
         )
-        token = await uow.session_tokens.issue(user.id, self._clock.now() + DEV_SESSION_TTL)
+        expires_at = clock.now() + DEV_SESSION_TTL
+        token = await uow.session_tokens.issue(user.id, expires_at)
         await uow.commit()
-    return LoginResult(token, ...)
+    return LoginResult(token, expires_at, user)
 ```
 
 ## 6. Left to the builder
