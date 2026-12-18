@@ -177,21 +177,42 @@ Every error response has one JSON shape:
 ```
 
 Request validation errors from FastAPI (422 `validation_error`) add `"details"`: its list of
-field errors. A route may also raise `validation_error` for a domain rule (e.g. a blank display
-name) without `details`, so clients must not rely on `details` being present.
+field errors. A mapped domain error (e.g. `InvalidDisplayName`, below) may also answer
+`validation_error`, without `details`, so clients must not rely on `details` being present.
 `presentation/errors.py` installs the exception handlers (`install_error_handlers`,
 called in `create_app`):
 
 | Raised | Status | `code` |
 |---|---|---|
 | `ApiError(status_code, code, message)` | as given | as given |
+| a domain or application error in `ERROR_RESPONSES` (below) | from its row | from its row; `message` is `str(exc)` |
 | `HTTPException` (incl. unknown route / wrong method) | its status | `not_found` (404), `method_not_allowed` (405), else `http_<status>` |
 | `RequestValidationError` (bad body, query, …) | 422 | `validation_error`, plus `details` |
 | anything else | 500 | `internal_error`; generic message, the exception is logged, never put in the body |
 
-Routes raise `ApiError` for their own errors. Domain and application code
-raise their own exceptions and know nothing about HTTP; they are mapped to
-status codes and error codes only in `presentation/`.
+Domain and application code raise their own exceptions and know nothing about
+HTTP. They reach HTTP only through `ERROR_RESPONSES` in `presentation/errors.py`,
+one row per error type:
+
+| Error | Status | `code` |
+|---|---|---|
+| `InvalidDisplayName` (`domain/users/errors.py`) | 422 | `validation_error` |
+| `Unauthenticated` (`application/errors.py`) | 401 | `unauthorized` |
+| `InvalidTelegramData` (`application/errors.py`) | 401 | `invalid_telegram_data` |
+| `TelegramDataExpired` (`application/errors.py`) | 401 | `telegram_data_expired` |
+
+- **Routes don't catch domain or application errors** to re-raise `ApiError`;
+  they let them propagate (from the route body or a dependency) and the table
+  answers. A new error that should reach clients means one new row.
+- **`ApiError` is only for errors that exist at the HTTP level**, such as a
+  malformed `Authorization` header or `telegram_not_configured`.
+- **Unmapped means 500.** An error type not in the table answers 500
+  `internal_error`, so a new domain error is never exposed by accident.
+- **Mapped messages go to the client as-is**, so they must be safe to show:
+  no IDs, tokens or internals.
+- **Lookup follows the exception's MRO** (as Starlette does), so a subclass
+  gets its parent's row unless it has its own. Don't add rows for built-in
+  bases such as `ValueError`: they would map every unrelated `ValueError` too.
 
 `GET /health` is the exception: its 503 keeps the `{"status": "ok", "db": "error"}`
 body, because it is a status report, not a failed action.
