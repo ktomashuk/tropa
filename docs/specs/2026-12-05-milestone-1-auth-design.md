@@ -174,15 +174,14 @@ Use cases:
   `(token, expires_at, user)`. Same name, same user: that's how you fake two
   players locally.
 - `log_in_with_telegram(uow, clock, verifier, *, init_data)` → verify →
-  reject if `now - auth_date > 24h`
-  (`TelegramDataExpired`) → find-or-create identity (`telegram`, user id),
-  display name = `first_name [last_name]`, falling back to `username`, then
-  to `Player <telegram id>` (§5.2) → issue
-  a session valid **24 hours**.
+  reject if `now - auth_date > 24h` (`TelegramDataExpired`) → find-or-create
+  identity (`telegram`, user id), display name = `first_name [last_name]`,
+  falling back to `username`, then to `Player <telegram id>` (§5.2) → issue a
+  session valid **24 hours**.
 - `authenticate(uow, clock, *, token)` → resolve → load user → `User`, or
   `Unauthenticated`.
-- `log_out(uow, *, token)` → revoke. Logging out an already-invalid token is not an
-  error (idempotent).
+- `log_out(uow, *, token)` → revoke. Logging out an already-invalid token is
+  not an error (idempotent).
 
 Lifetimes are constants in one place (`DEV_SESSION_TTL`,
 `TELEGRAM_SESSION_TTL`, `TELEGRAM_INIT_DATA_MAX_AGE`).
@@ -326,8 +325,8 @@ backend/src/tropa/
   bot token), session factory — into a plain `Services` dataclass on
   `app.state`.
 - Per-request `Depends` providers in `presentation/dependencies.py` supply
-  `Services` and the unit of work only. Routes call the use-case functions
-  directly; there are no per-use-case providers.
+  `Services`, the unit of work and `current_user`. Routes call the use-case
+  functions directly; there are no per-use-case providers.
 - Use cases are plain async functions: ports first, input keyword-only; see
   [`docs/architecture.md` "Use cases"](../architecture.md#use-cases).
 - API tests control time with `create_app(settings, clock=FakeClock(...))`;
