@@ -158,6 +158,9 @@ A hand-written composition root plus FastAPI `Depends`; no DI container.
 - **Routes call use-case functions directly** with the ports they get from
   those providers, as in [Use cases](#use-cases):
   `await log_out(uow, token=token)`.
+- **Request and response models** (pydantic) live in `presentation/schemas.py`,
+  named `<Something>InputModel` / `<Something>OutputModel`
+  (`DevLoginInputModel`, `UserOutputModel`).
 - **Protected routes** declare `user: Annotated[User, Depends(current_user)]`.
   It reads `Authorization: Bearer <token>` (via `bearer_token`) and answers
   401 `unauthorized` if the header is missing or malformed or the session is

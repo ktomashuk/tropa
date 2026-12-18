@@ -344,8 +344,8 @@ can require the current user with one dependency.
 - Routers: `presentation/auth.py` — `POST /auth/dev` (registered only when
   `settings.dev_login`), `POST /auth/logout` (204);
   `presentation/me.py` — `GET /me`.
-  Response schemas: `UserOut {id: UUID, display_name: str}`,
-  `LoginOut {token: str, expires_at: datetime, user: UserOut}`.
+  Response schemas: `UserOutputModel {id: UUID, display_name: str}`,
+  `LoginOutputModel {token: str, expires_at: datetime, user: UserOutputModel}`.
   `InvalidDisplayName` → 422 `validation_error`.
 - `docs/architecture.md`: "Dependency injection" paragraph (composition root
   builds `Services`; per-request `Depends` providers; use cases as classes;
@@ -437,7 +437,7 @@ App launch in milestone 5.
   blank in prod fails validation. `.env.example` documents it.
 - `Services` gains `telegram_verifier: TelegramInitDataVerifier | None`
   (None when the token is blank); `create_app` builds it.
-- `POST /auth/telegram {"init_data": str}` → 200 `LoginOut`;
+- `POST /auth/telegram {"init_data": str}` → 200 `LoginOutputModel`;
   `InvalidTelegramData` → 401 `invalid_telegram_data`;
   `TelegramDataExpired` → 401 `telegram_data_expired`; no verifier → 503
   `telegram_not_configured`.
