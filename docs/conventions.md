@@ -14,8 +14,9 @@ Commit and PR rules are in `docs/workflow.md`.
 - **Layers:** follow `docs/architecture.md`. If import-linter complains, move
   the code; don't weaken the contract.
 - **Naming:** modules and functions `snake_case`, classes `PascalCase`,
-  constants `UPPER_CASE`. Use cases are named after the action
-  (`AssignWorker`, `SpendShared`).
+  constants `UPPER_CASE`. Use cases are `snake_case` verb phrases
+  (`assign_worker`, `spend_shared`, `log_in_with_dev_name`); the full rules
+  are in [Use cases](architecture.md#use-cases).
 - **Errors:** domain rules raise specific domain exceptions (e.g.
   `InsufficientResources`); only `presentation/` turns them into HTTP responses.
 - **Time:** never call `datetime.now()` in domain or application code; take a
