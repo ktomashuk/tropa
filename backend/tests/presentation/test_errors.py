@@ -1,5 +1,4 @@
 import logging
-from typing import Annotated
 
 import pytest
 from fastapi import Depends, FastAPI, HTTPException
@@ -173,9 +172,7 @@ def test_mapped_error_returns_its_status_code_and_message(
         response = client.get(f"/test/mapped/{error_type.__name__}")
 
     assert response.status_code == status
-    assert response.json() == {
-        "error": {"code": code, "message": f"{error_type.__name__} message"}
-    }
+    assert response.json() == {"error": {"code": code, "message": f"{error_type.__name__} message"}}
 
 
 def test_mapped_error_raised_in_a_dependency_is_mapped() -> None:
