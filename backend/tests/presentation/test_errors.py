@@ -29,6 +29,10 @@ class UnmappedUnauthenticated(Unauthenticated):
     """A subclass with no row of its own."""
 
 
+class OwnRowUnauthenticated(Unauthenticated):
+    """A subclass that a test gives a row of its own."""
+
+
 def raise_unauthenticated() -> None:
     raise Unauthenticated("from a dependency")
 
@@ -189,6 +193,25 @@ def test_subclass_without_own_row_gets_parent_row() -> None:
 
     assert response.status_code == 401
     assert response.json() == {"error": {"code": "unauthorized", "message": "subclass message"}}
+
+
+def test_subclass_with_own_row_gets_its_own_row(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Patched before make_app(): install_error_handlers and handle_mapped_error both read it.
+    monkeypatch.setattr(
+        "tropa.presentation.errors.ERROR_RESPONSES",
+        {**ERROR_RESPONSES, OwnRowUnauthenticated: (403, "own_row")},
+    )
+    app = make_app()
+
+    @app.get("/test/own-row")
+    async def own_row() -> None:
+        raise OwnRowUnauthenticated("own row message")
+
+    with TestClient(app) as client:
+        response = client.get("/test/own-row")
+
+    assert response.status_code == 403
+    assert response.json() == {"error": {"code": "own_row", "message": "own row message"}}
 
 
 def test_builtin_base_of_mapped_error_returns_internal_error() -> None:
