@@ -3,6 +3,7 @@ import pytest
 from tropa.domain.users.errors import InvalidDisplayName
 from tropa.domain.users.value_objects import (
     MAX_DISPLAY_NAME_LENGTH,
+    AuthProvider,
     DisplayName,
 )
 
@@ -62,3 +63,14 @@ def test_from_telegram_builds_name(
     name = DisplayName.from_telegram(first, last, username, 42)
 
     assert name.value == expected
+
+
+@pytest.mark.parametrize(
+    ("provider", "expected"),
+    [(AuthProvider.TELEGRAM, True), (AuthProvider.DEV, False)],
+    ids=["telegram-owns-name", "dev-does-not"],
+)
+def test_provider_owns_display_name(provider: AuthProvider, expected: bool) -> None:
+    owns = provider.owns_display_name
+
+    assert owns is expected
