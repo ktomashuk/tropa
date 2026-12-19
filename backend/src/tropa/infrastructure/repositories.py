@@ -7,7 +7,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tropa.domain.users.entities import User
-from tropa.domain.users.value_objects import AuthProvider, DisplayName, ExternalIdentity, UserId
+from tropa.domain.users.value_objects import DisplayName, ExternalIdentity, UserId
 from tropa.infrastructure.orm import AuthIdentityRow, SessionRow, UserRow
 
 
@@ -29,7 +29,7 @@ class SqlUsers:
             row = await self._find(identity)
             if row is None:
                 raise RuntimeError(f"Identity {identity} conflicted but cannot be found")
-        if identity.provider is AuthProvider.TELEGRAM:  # Telegram is the source of truth
+        if identity.provider.owns_display_name:
             row.display_name = display_name.value
             await self._session.flush()
         return _to_user(row)

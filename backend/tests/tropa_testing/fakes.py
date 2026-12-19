@@ -6,7 +6,7 @@ from typing import Self
 from uuid import uuid4
 
 from tropa.domain.users.entities import User
-from tropa.domain.users.value_objects import AuthProvider, DisplayName, ExternalIdentity, UserId
+from tropa.domain.users.value_objects import DisplayName, ExternalIdentity, UserId
 
 
 class FakeClock:
@@ -34,7 +34,7 @@ class FakeUsers:
             user_id = UserId(uuid4())
             self.by_identity[identity] = user_id
             self.by_id[user_id] = User(user_id, display_name)
-        elif identity.provider is AuthProvider.TELEGRAM:
+        elif identity.provider.owns_display_name:
             self.by_id[user_id] = User(user_id, display_name)
         return self.by_id[user_id]
 

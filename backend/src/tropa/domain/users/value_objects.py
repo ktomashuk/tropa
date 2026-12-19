@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import NewType
+from typing import NewType, assert_never
 from uuid import UUID
 
 from tropa.domain.users.errors import InvalidDisplayName
@@ -13,6 +13,17 @@ UserId = NewType("UserId", UUID)
 class AuthProvider(StrEnum):
     TELEGRAM = "telegram"
     DEV = "dev"
+
+    @property
+    def owns_display_name(self) -> bool:
+        """Whether this provider is the source of truth for the name, so sign-in updates it."""
+        match self:
+            case AuthProvider.TELEGRAM:
+                return True
+            case AuthProvider.DEV:
+                return False
+            case _:
+                assert_never(self)
 
 
 @dataclass(frozen=True)
