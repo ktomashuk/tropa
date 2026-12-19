@@ -30,6 +30,7 @@ class HmacTelegramInitDataVerifier:
 
     def _signed_fields(self, init_data: str) -> dict[str, str]:
         """The fields except `hash`, if `hash` signs them; duplicate fields are rejected."""
+        # keep_blank_values: blank fields are part of what Telegram signs.
         try:
             pairs = parse_qsl(init_data, keep_blank_values=True, strict_parsing=True)
         except ValueError:

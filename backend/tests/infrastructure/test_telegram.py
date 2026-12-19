@@ -18,7 +18,10 @@ def _user(**overrides: object) -> str:
     """The `user` JSON; an override of `...` leaves that key out."""
     user: dict[str, object] = {"id": 42, "first_name": "Ann", "last_name": "Lee", "username": "ann"}
     user.update(overrides)
-    return json.dumps({key: value for key, value in user.items() if value is not ...})
+    # Raw UTF-8 like Telegram sends, not \u escapes.
+    return json.dumps(
+        {key: value for key, value in user.items() if value is not ...}, ensure_ascii=False
+    )
 
 
 def _fields(**overrides: str) -> dict[str, str]:
@@ -60,7 +63,9 @@ def test_verify_returns_none_for_absent_optional_names() -> None:
 def test_verify_accepts_url_encoded_non_ascii_names(quote_via: Callable[..., str]) -> None:
     signed = sign_init_data(_fields(user=_user(first_name="Иван 🚀", last_name="Пётр")), BOT_TOKEN)
     init_data = urlencode(parse_qsl(signed), quote_via=quote_via)
-    assert "%" in init_data  # the values really travel URL-encoded
+    # The names travel as percent-encoded UTF-8: И and 🚀.
+    assert "%D0%98" in init_data
+    assert "%F0%9F%9A%80" in init_data
 
     user = _verify(init_data)
 
