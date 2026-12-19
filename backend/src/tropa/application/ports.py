@@ -1,5 +1,6 @@
 """Interfaces the use cases depend on; infrastructure implements them."""
 
+from dataclasses import dataclass
 from datetime import datetime
 from types import TracebackType
 from typing import Protocol, Self
@@ -11,6 +12,27 @@ from tropa.domain.users.value_objects import DisplayName, ExternalIdentity, User
 class Clock(Protocol):
     def now(self) -> datetime:
         """The current time, timezone-aware UTC."""
+        ...
+
+
+@dataclass(frozen=True)
+class TelegramUser:
+    """A Telegram user as vouched for by verified init data."""
+
+    id: int
+    first_name: str
+    last_name: str | None
+    username: str | None
+    auth_date: datetime  # timezone-aware UTC
+
+
+class TelegramInitDataVerifier(Protocol):
+    def verify(self, init_data: str) -> TelegramUser:
+        """The user in Mini App `init_data` once its signature checks out.
+
+        Raises `InvalidTelegramData` if the data is malformed, incomplete or wrongly signed.
+        Freshness of `auth_date` is not checked here.
+        """
         ...
 
 
