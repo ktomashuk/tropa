@@ -1,6 +1,7 @@
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from urllib.parse import parse_qsl, urlencode
+from urllib.parse import parse_qsl, quote, quote_plus, urlencode
 
 import pytest
 
@@ -55,15 +56,23 @@ def test_verify_returns_none_for_absent_optional_names() -> None:
     assert (user.last_name, user.username) == (None, None)
 
 
-def test_verify_accepts_url_encoded_non_ascii_names() -> None:
-    init_data = sign_init_data(
-        _fields(user=_user(first_name="Иван 🚀", last_name="Пётр")), BOT_TOKEN
-    )
+@pytest.mark.parametrize("quote_via", [quote_plus, quote], ids=["space-as-plus", "space-as-%20"])
+def test_verify_accepts_url_encoded_non_ascii_names(quote_via: Callable[..., str]) -> None:
+    signed = sign_init_data(_fields(user=_user(first_name="Иван 🚀", last_name="Пётр")), BOT_TOKEN)
+    init_data = urlencode(parse_qsl(signed), quote_via=quote_via)
     assert "%" in init_data  # the values really travel URL-encoded
 
     user = _verify(init_data)
 
     assert (user.first_name, user.last_name) == ("Иван 🚀", "Пётр")
+
+
+def test_verify_accepts_a_signed_empty_field() -> None:
+    init_data = sign_init_data(_fields(start_param=""), BOT_TOKEN)
+
+    user = _verify(init_data)
+
+    assert user.id == 42
 
 
 def test_verify_includes_unknown_fields_in_the_check() -> None:
@@ -117,9 +126,19 @@ def test_verify_rejects_data_changed_after_signing(changes: dict[str, str | None
         "not a query string",
         urlencode(_fields()),
         sign_init_data(_fields(), BOT_TOKEN) + f"&auth_date={AUTH_DATE}",
+        sign_init_data(_fields(), BOT_TOKEN) + "&auth_date=",
+        sign_init_data(_fields(), BOT_TOKEN) + "&x=",
         sign_init_data(_fields(), BOT_TOKEN) + "&x=\ud800",
     ],
-    ids=["empty", "not-a-query-string", "missing-hash", "duplicate-key", "lone-surrogate"],
+    ids=[
+        "empty",
+        "not-a-query-string",
+        "missing-hash",
+        "duplicate-key",
+        "blank-duplicate-key",
+        "blank-field-added",
+        "lone-surrogate",
+    ],
 )
 def test_verify_rejects_malformed_init_data(init_data: str) -> None:
     with pytest.raises(InvalidTelegramData):

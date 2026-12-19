@@ -31,7 +31,7 @@ class HmacTelegramInitDataVerifier:
     def _signed_fields(self, init_data: str) -> dict[str, str]:
         """The fields except `hash`, if `hash` signs them; duplicate fields are rejected."""
         try:
-            pairs = parse_qsl(init_data, strict_parsing=True)
+            pairs = parse_qsl(init_data, keep_blank_values=True, strict_parsing=True)
         except ValueError:
             raise InvalidTelegramData("Telegram data is not a query string.") from None
         fields = dict(pairs)
