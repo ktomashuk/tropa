@@ -207,7 +207,8 @@ Jira: TROP-17 · Depends on: 3 · Run via `/work-ticket`
   the given one; for `DEV` it is left as is. The orphan `users` row a losing
   racer might insert must not survive (e.g. insert the identity first under a
   generated id, or do both in one CTE) — builder's choice, test-proven.
-- `tests/application/fakes.py`: `FakeClock` (settable `now`),
+- `tests/tropa_testing/fakes.py` (imported as
+  `from tropa_testing.fakes import ...`): `FakeClock` (settable `now`),
   `FakeUsers`, `FakeUnitOfWork` (records whether `commit` was called).
   Ticket 5 extends them.
 - `docs/architecture.md`: "Ports and unit of work" paragraph (Protocols in
@@ -250,7 +251,7 @@ could replace them later without touching use cases.
 - `SqlSessionTokens(session: AsyncSession)` in `infrastructure/
   repositories.py`: token = `secrets.token_urlsafe(32)`, stored as
   `hashlib.sha256(token.encode()).digest()`. `SqlUnitOfWork` builds it.
-- `FakeSessionTokens` in `tests/application/fakes.py`, wired into
+- `FakeSessionTokens` in `tests/tropa_testing/fakes.py`, wired into
   `FakeUnitOfWork`.
 
 **Out of scope:** expired-row cleanup; use cases.
