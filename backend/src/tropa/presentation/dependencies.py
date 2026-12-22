@@ -10,7 +10,7 @@ from fastapi import Depends, Header, Request
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from tropa.application.auth import authenticate
-from tropa.application.ports import Clock, UnitOfWork
+from tropa.application.ports import Clock, TelegramInitDataVerifier, UnitOfWork
 from tropa.domain.users.entities import User
 from tropa.infrastructure.settings import Settings
 from tropa.infrastructure.unit_of_work import SqlUnitOfWork
@@ -24,6 +24,7 @@ class Services:
     settings: Settings
     clock: Clock
     session_factory: async_sessionmaker[AsyncSession]
+    telegram_verifier: TelegramInitDataVerifier | None  # None when no bot token is configured
 
 
 def get_services(request: Request) -> Services:
