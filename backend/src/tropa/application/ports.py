@@ -43,7 +43,8 @@ class Users(Protocol):
         """The user signed in with `identity`, created with `display_name` on first sign-in.
 
         Safe when first sign-ins for one identity race: exactly one user is created.
-        For an existing Telegram identity the name is updated to `display_name`; dev keeps it.
+        For an existing identity the name is updated to `display_name` if the provider
+        `owns_display_name`; otherwise the stored name is kept.
         """
         ...
 
