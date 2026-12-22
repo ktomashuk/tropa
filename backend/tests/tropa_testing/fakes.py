@@ -5,6 +5,7 @@ from types import TracebackType
 from typing import Self
 from uuid import uuid4
 
+from tropa.application.ports import TelegramUser
 from tropa.domain.users.entities import User
 from tropa.domain.users.value_objects import DisplayName, ExternalIdentity, UserId
 
@@ -17,6 +18,16 @@ class FakeClock:
 
     def now(self) -> datetime:
         return self.current
+
+
+class FakeTelegramVerifier:
+    """Vouches for `user` whatever the init data; tests set `user` to change who logs in."""
+
+    def __init__(self, user: TelegramUser) -> None:
+        self.user = user
+
+    def verify(self, init_data: str) -> TelegramUser:
+        return self.user
 
 
 class FakeUsers:
