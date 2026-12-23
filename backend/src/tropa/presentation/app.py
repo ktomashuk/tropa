@@ -7,6 +7,7 @@ from tropa.application.ports import Clock
 from tropa.infrastructure.clock import SystemClock
 from tropa.infrastructure.db import create_engine, create_session_factory
 from tropa.infrastructure.settings import Settings
+from tropa.infrastructure.telegram import HmacTelegramInitDataVerifier
 from tropa.presentation import auth, health, me
 from tropa.presentation.dependencies import Services
 from tropa.presentation.errors import install_error_handlers
@@ -31,6 +32,11 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
         settings=settings,
         clock=clock or SystemClock(),
         session_factory=create_session_factory(engine),
+        telegram_verifier=(
+            HmacTelegramInitDataVerifier(settings.telegram_bot_token)
+            if settings.telegram_bot_token
+            else None
+        ),
     )
     install_error_handlers(app)
     app.include_router(health.router)

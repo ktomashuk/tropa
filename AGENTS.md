@@ -47,7 +47,10 @@ no `.env` is needed locally; to override, copy `backend/.env.example` to
 `dev`) selects the environment; in `prod` there is no default database URL, so
 startup fails unless `TROPA_DATABASE_URL` is set. `TROPA_DEV_LOGIN` (default
 off) enables `POST /auth/dev`, signing in as anyone by name; `make run` and
-`make dev` turn it on, and startup fails if it is on in `prod`. New migration:
+`make dev` turn it on, and startup fails if it is on in `prod`.
+`TROPA_TELEGRAM_BOT_TOKEN` signs Telegram Mini App init data for
+`POST /auth/telegram`; when it is blank that route answers 503, and in `prod`
+startup fails without it. New migration:
 `cd backend && uv run alembic revision -m "<what>"`.
 
 **Docker must be running for `make check`.** The tests start their own

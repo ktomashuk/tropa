@@ -1,10 +1,10 @@
-"""Auth use cases: log in with a dev name, authenticate a session token, log out."""
+"""Auth use cases: log in with a dev name or Telegram, authenticate a session token, log out."""
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from tropa.application.errors import Unauthenticated
-from tropa.application.ports import Clock, UnitOfWork
+from tropa.application.errors import TelegramDataExpired, Unauthenticated
+from tropa.application.ports import Clock, TelegramInitDataVerifier, UnitOfWork
 from tropa.domain.users.entities import User
 from tropa.domain.users.value_objects import AuthProvider, DisplayName, ExternalIdentity
 
@@ -28,6 +28,30 @@ async def log_in_with_dev_name(uow: UnitOfWork, clock: Clock, *, name: str) -> L
             ExternalIdentity(AuthProvider.DEV, display_name.value), display_name
         )
         expires_at = clock.now() + DEV_SESSION_TTL
+        token = await uow.session_tokens.issue(user.id, expires_at)
+        await uow.commit()
+    return LoginResult(token, expires_at, user)
+
+
+async def log_in_with_telegram(
+    uow: UnitOfWork, clock: Clock, verifier: TelegramInitDataVerifier, *, init_data: str
+) -> LoginResult:
+    """Log in with Mini App init data; data older than TELEGRAM_INIT_DATA_MAX_AGE is rejected."""
+    telegram_user = verifier.verify(init_data)
+    now = clock.now()
+    if now - telegram_user.auth_date > TELEGRAM_INIT_DATA_MAX_AGE:
+        raise TelegramDataExpired("Telegram data is too old; reopen the app to log in again.")
+    display_name = DisplayName.from_telegram(
+        telegram_user.first_name,
+        telegram_user.last_name,
+        telegram_user.username,
+        telegram_user.id,
+    )
+    async with uow:
+        user = await uow.users.get_or_create_by_identity(
+            ExternalIdentity(AuthProvider.TELEGRAM, str(telegram_user.id)), display_name
+        )
+        expires_at = now + TELEGRAM_SESSION_TTL
         token = await uow.session_tokens.issue(user.id, expires_at)
         await uow.commit()
     return LoginResult(token, expires_at, user)

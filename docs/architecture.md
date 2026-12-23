@@ -149,8 +149,9 @@ async def log_out(uow: UnitOfWork, *, token: str) -> None:
 A hand-written composition root plus FastAPI `Depends`; no DI container.
 
 - **App-wide objects** are built once in `create_app` (the composition root):
-  settings, clock (`SystemClock` unless one is passed) and session factory go
-  into a frozen `Services` dataclass on `app.state.services`.
+  settings, clock (`SystemClock` unless one is passed), session factory and
+  Telegram verifier (`HmacTelegramInitDataVerifier`, or `None` without a bot
+  token) go into a frozen `Services` dataclass on `app.state.services`.
 - **Per-request objects** come from small provider functions in
   `presentation/dependencies.py`: `get_services` (the `Services` above) and
   `get_uow` (one `SqlUnitOfWork` per request). There are no per-use-case

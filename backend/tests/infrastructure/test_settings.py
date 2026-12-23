@@ -13,6 +13,7 @@ def clean_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> pytest.MonkeyP
     monkeypatch.delenv("TROPA_ENV", raising=False)
     monkeypatch.delenv("TROPA_DATABASE_URL", raising=False)
     monkeypatch.delenv("TROPA_DEV_LOGIN", raising=False)
+    monkeypatch.delenv("TROPA_TELEGRAM_BOT_TOKEN", raising=False)
     return monkeypatch
 
 
@@ -74,17 +75,22 @@ def test_prod_env_with_blank_database_url_fails(
 def test_prod_env_with_database_url_loads(clean_env: pytest.MonkeyPatch) -> None:
     clean_env.setenv("TROPA_ENV", "prod")
     clean_env.setenv("TROPA_DATABASE_URL", "postgresql+asyncpg://u:p@db.example:5432/x")
+    clean_env.setenv("TROPA_TELEGRAM_BOT_TOKEN", "123456:prod-bot-token")
 
     settings = Settings()
 
     assert settings.env == "prod"
     assert settings.database_url == "postgresql+asyncpg://u:p@db.example:5432/x"
+    assert settings.telegram_bot_token == "123456:prod-bot-token"
 
 
 def test_prod_env_accepts_database_url_passed_as_argument(clean_env: pytest.MonkeyPatch) -> None:
     clean_env.setenv("TROPA_ENV", "prod")
 
-    settings = Settings(database_url="postgresql+asyncpg://u:p@db.example:5432/x")
+    settings = Settings(
+        database_url="postgresql+asyncpg://u:p@db.example:5432/x",
+        telegram_bot_token="123456:prod-bot-token",
+    )
 
     assert settings.database_url == "postgresql+asyncpg://u:p@db.example:5432/x"
 
@@ -123,5 +129,20 @@ def test_dev_login_is_read_from_env(clean_env: pytest.MonkeyPatch) -> None:
 def test_prod_env_with_dev_login_fails(clean_env: pytest.MonkeyPatch) -> None:
     with pytest.raises(ValidationError, match="TROPA_DEV_LOGIN"):
         Settings(
-            env="prod", database_url="postgresql+asyncpg://u:p@db.example:5432/x", dev_login=True
+            env="prod",
+            database_url="postgresql+asyncpg://u:p@db.example:5432/x",
+            telegram_bot_token="123456:prod-bot-token",
+            dev_login=True,
+        )
+
+
+@pytest.mark.parametrize("blank_token", ["", " \t"], ids=["empty", "whitespace"])
+def test_prod_env_with_blank_telegram_bot_token_fails(
+    clean_env: pytest.MonkeyPatch, blank_token: str
+) -> None:
+    with pytest.raises(ValidationError, match="TROPA_TELEGRAM_BOT_TOKEN"):
+        Settings(
+            env="prod",
+            database_url="postgresql+asyncpg://u:p@db.example:5432/x",
+            telegram_bot_token=blank_token,
         )

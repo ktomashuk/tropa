@@ -15,6 +15,10 @@ class DevLoginInputModel(BaseModel):
     name: str
 
 
+class TelegramLoginInputModel(BaseModel):
+    init_data: str
+
+
 class UserOutputModel(BaseModel):
     id: UUID
     display_name: str

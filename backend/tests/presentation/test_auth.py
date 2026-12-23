@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -7,15 +8,30 @@ from httpx2 import Response
 from tropa.infrastructure.settings import Settings
 from tropa.presentation.app import create_app
 from tropa_testing.fakes import FakeClock
+from tropa_testing.telegram import sign_init_data
+
+BOT_TOKEN = "123456:test-bot-token"  # fake; the real verifier is built with it
+NOW = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
 
 
 def make_client(
-    database_url: str, *, dev_login: bool = True, clock: FakeClock | None = None
+    database_url: str,
+    *,
+    dev_login: bool = True,
+    telegram_bot_token: str = BOT_TOKEN,
+    clock: FakeClock | None = None,
 ) -> TestClient:
-    # dev_login is always passed, so an exported TROPA_DEV_LOGIN can't change the outcome.
-    return TestClient(
-        create_app(Settings(database_url=database_url, dev_login=dev_login), clock=clock)
+    # Settings are always passed, so exported TROPA_* variables can't change the outcome.
+    settings = Settings(
+        database_url=database_url, dev_login=dev_login, telegram_bot_token=telegram_bot_token
     )
+    return TestClient(create_app(settings, clock=clock))
+
+
+def telegram_init_data(auth_date: datetime = NOW, first_name: str = "Ann") -> str:
+    user = json.dumps({"id": 42, "first_name": first_name, "last_name": "Lee"})
+    fields = {"auth_date": str(int(auth_date.timestamp())), "user": user}
+    return sign_init_data(fields, BOT_TOKEN)
 
 
 def sign_in(client: TestClient, name: str = "alice") -> str:
@@ -136,3 +152,45 @@ def test_dev_login_is_not_found_when_disabled(database_url: str) -> None:
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "not_found"
+
+
+def test_telegram_login_returns_a_session_that_me_accepts(empty_database_url: str) -> None:
+    with make_client(empty_database_url, clock=FakeClock(NOW)) as client:
+        login = client.post("/auth/telegram", json={"init_data": telegram_init_data()})
+        me = client.get("/me", headers={"Authorization": f"Bearer {login.json()['token']}"})
+
+    assert login.status_code == 200
+    body = login.json()
+    assert datetime.fromisoformat(body["expires_at"]) == NOW + timedelta(hours=24)
+    assert body["user"]["display_name"] == "Ann Lee"
+    assert me.status_code == 200
+    assert me.json() == body["user"]
+
+
+@pytest.mark.parametrize(
+    ("init_data", "code"),
+    [
+        (telegram_init_data().replace("Ann", "Eve"), "invalid_telegram_data"),
+        (
+            telegram_init_data(auth_date=NOW - timedelta(hours=24, seconds=1)),
+            "telegram_data_expired",
+        ),
+    ],
+    ids=["tampered", "stale"],
+)
+def test_telegram_login_rejects_tampered_or_stale_init_data(
+    database_url: str, init_data: str, code: str
+) -> None:
+    with make_client(database_url, clock=FakeClock(NOW)) as client:
+        response = client.post("/auth/telegram", json={"init_data": init_data})
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == code
+
+
+def test_telegram_login_is_unavailable_without_a_bot_token(database_url: str) -> None:
+    with make_client(database_url, telegram_bot_token="") as client:
+        response = client.post("/auth/telegram", json={"init_data": telegram_init_data()})
+
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "telegram_not_configured"
