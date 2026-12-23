@@ -89,8 +89,9 @@ adapter, no change to use cases or routes.
 Our code stores nothing in Telegram, but Telegram's own script keeps the launch
 parameters, raw `initData` included, in that tab's `sessionStorage`. We accept
 that: any script on the page can read `window.Telegram.WebApp.initData` anyway,
-and the backend rejects `initData` older than 24 hours (§5.3). It also means a
-reload reuses the same `initData`; only a new launch brings a fresh one.
+and the backend rejects `initData` older than 24 hours (§5.3). A reload reuses
+the same `initData` (from the URL hash or that stored copy); only a new launch
+brings a fresh one.
 
 Regardless of storage, the real defence is not having XSS: user-supplied text
 (display names now, game names later) is rendered with `textContent`, never
