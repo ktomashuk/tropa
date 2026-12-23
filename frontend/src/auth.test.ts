@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { startAuth, type AuthEnv } from "./auth";
+import { devLogin, logout, startAuth, type AuthEnv } from "./auth";
 
 const LOGIN_BODY = {
   token: "new-token",
@@ -8,6 +8,7 @@ const LOGIN_BODY = {
 };
 const ALICE = { id: "user-1", displayName: "Alice" };
 const NETWORK_ERROR = new TypeError("Failed to fetch");
+const GENERIC_MESSAGE = "Couldn't sign in. Try again.";
 const badGateway = () => new Response("<h1>Bad Gateway</h1>", { status: 502 });
 
 function errorResponse(status: number, code: string, message = "Server message"): Response {
@@ -150,5 +151,61 @@ describe("startAuth outside Telegram", () => {
 
     expect(await startAuth(env)).toEqual({ kind: "needs-dev-login" });
     expect(stored.get("tropa.devToken")).toBe("dev-token");
+  });
+});
+
+describe("devLogin", () => {
+  it("signs in by name and stores the token", async () => {
+    const { env, requests, stored } = fakeEnv({ answer: Response.json(LOGIN_BODY) });
+
+    const result = await devLogin(env, "Alice");
+
+    expect(result).toEqual({ kind: "signed-in", mode: "dev", token: "new-token", me: ALICE });
+    expect(requests).toEqual([
+      {
+        url: "/api/auth/dev",
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: "Alice" }),
+      },
+    ]);
+    expect([...stored]).toEqual([["tropa.devToken", "new-token"]]);
+  });
+
+  it("reports that dev login is disabled on 404", async () => {
+    const { env } = fakeEnv({ answer: errorResponse(404, "not_found") });
+
+    expect(await devLogin(env, "Alice")).toEqual({ kind: "dev-login-disabled" });
+  });
+
+  it.each([
+    ["rejected name", errorResponse(422, "validation_error", "Name is too long"), "Name is too long"],
+    ["server error", errorResponse(500, "internal_error", "Server broke"), "Server broke"],
+    ["non-JSON error", badGateway(), GENERIC_MESSAGE],
+    ["error without a message", Response.json({ error: {} }, { status: 500 }), GENERIC_MESSAGE],
+    ["network error", NETWORK_ERROR, GENERIC_MESSAGE],
+    ["malformed success body", Response.json({}), GENERIC_MESSAGE],
+  ])("fails on %s with a message to show and stores nothing", async (_name, answer, message) => {
+    const { env, stored } = fakeEnv({ answer });
+
+    expect(await devLogin(env, "Alice")).toEqual({ kind: "error", message });
+    expect(stored.size).toBe(0);
+  });
+});
+
+describe("logout", () => {
+  it.each([
+    ["succeeds", new Response(null, { status: 204 })],
+    ["gets a server error", badGateway()],
+    ["fails on the network", NETWORK_ERROR],
+  ])("ends the session and clears storage when the request %s", async (_name, answer) => {
+    const { env, requests, stored } = fakeEnv({ answer, devToken: "dev-token" });
+
+    await logout(env, "dev-token");
+
+    expect(requests).toEqual([
+      { url: "/api/auth/logout", method: "POST", headers: { authorization: "Bearer dev-token" } },
+    ]);
+    expect(stored.size).toBe(0);
   });
 });

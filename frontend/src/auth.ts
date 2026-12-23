@@ -137,3 +137,29 @@ async function telegramLogin(env: AuthEnv): Promise<AuthState> {
   const expired = isErrorBody(body) && body.error.code === "telegram_data_expired";
   return { kind: "telegram-failed", canRetry: !expired };
 }
+
+export type DevLoginResult =
+  | SignedIn
+  | { kind: "dev-login-disabled" }
+  | { kind: "error"; message: string };
+
+/** Sign in by name (local development only) and remember the token for reloads. */
+export async function devLogin(env: AuthEnv, name: string): Promise<DevLoginResult> {
+  const { status, body } = await postJson(env, "/api/auth/dev", { name });
+  if (status === 200 && isLoginBody(body)) {
+    env.storage.setItem(DEV_TOKEN_KEY, body.token);
+    return signedIn("dev", body.token, body.user);
+  }
+  // The backend leaves the route out when dev login is off.
+  if (status === 404) {
+    return { kind: "dev-login-disabled" };
+  }
+  const message = isErrorBody(body) ? body.error.message : "Couldn't sign in. Try again.";
+  return { kind: "error", message };
+}
+
+/** End the session. The client forgets the token even if the server can't be told. */
+export async function logout(env: AuthEnv, token: string): Promise<void> {
+  env.storage.removeItem(DEV_TOKEN_KEY);
+  await request(env, "/api/auth/logout", { method: "POST", headers: bearer(token) });
+}
