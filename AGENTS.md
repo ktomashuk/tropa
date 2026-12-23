@@ -79,9 +79,10 @@ The page at http://127.0.0.1:5173 shows the API and database status from
 
 ```sh
 make check    # everything CI runs: ruff lint, ruff format check, mypy, import rules, pytest,
-              # frontend eslint and tsc
+              # frontend eslint, tsc and Vitest
 make format   # auto-format and auto-fix lint issues (ruff, eslint --fix)
-make test     # just the tests (or: cd backend && uv run pytest path/to/test.py)
+make test     # just the backend tests (or: cd backend && uv run pytest path/to/test.py)
+make test-web # just the frontend tests (or: cd frontend && npx vitest run src/auth.test.ts)
 ```
 
 `make check` must pass before you call work done.
