@@ -10,3 +10,7 @@ body {
 #status[data-state="error"] {
   color: firebrick;
 }
+
+#auth [role="alert"] {
+  color: firebrick;
+}

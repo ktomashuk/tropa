@@ -4,11 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Tropa</title>
+    <!-- Deferred scripts and modules run in document order, so this runs before main.ts. -->
+    <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
   </head>
   <body>
     <main>
       <h1>Tropa</h1>
       <p id="status">Checking…</p>
+      <div id="auth"></div>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
