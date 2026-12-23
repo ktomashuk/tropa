@@ -3,13 +3,14 @@ BACKEND := backend
 UV := uv run --directory $(BACKEND)
 NPM := npm --prefix frontend
 
-.PHONY: help check lint format-check types imports test lint-web types-web format run web dev \
-	db-up db-down migrate
+.PHONY: help check lint format-check types imports test lint-web types-web test-web format run web \
+	dev db-up db-down migrate
 
 help:
 	@echo "make check   - everything CI runs: lint, format check, types, import rules, tests,"
-	@echo "               frontend lint and types"
-	@echo "  single steps: make lint | format-check | types | imports | test | lint-web | types-web"
+	@echo "               frontend lint, types and tests"
+	@echo "  single steps: make lint | format-check | types | imports | test | lint-web | types-web |"
+	@echo "               test-web"
 	@echo "make format  - auto-format and auto-fix lint issues (backend and frontend)"
 	@echo "make run     - start the API with auto-reload and dev login on http://127.0.0.1:8000"
 	@echo "make web     - start the frontend dev server on http://127.0.0.1:5173"
@@ -18,7 +19,7 @@ help:
 	@echo "make db-down - stop the local Postgres (keeps its data)"
 	@echo "make migrate - apply database migrations (alembic upgrade head)"
 
-check: lint format-check types imports test lint-web types-web
+check: lint format-check types imports test lint-web types-web test-web
 
 lint:
 	$(UV) ruff check .
@@ -40,6 +41,9 @@ lint-web:
 
 types-web:
 	$(NPM) run typecheck
+
+test-web:
+	$(NPM) test
 
 format:
 	$(UV) ruff format .

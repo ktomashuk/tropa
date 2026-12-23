@@ -40,7 +40,12 @@ Commit and PR rules are in `docs/workflow.md`.
 - **TypeScript is held at 6.0.x** (`~6.0.3`): typescript-eslint 8 supports
   only `typescript <6.1`. Raise it once typescript-eslint's peer range
   allows a newer TypeScript.
-- **Tests:** none yet. A test runner arrives with the first real client logic.
+- **Tests:** Vitest (`npm test` in `frontend/`, or `make test-web`), in
+  `<module>.test.ts` next to the module. Import `describe`, `it` and `expect`
+  from `vitest`; globals are off. The rules under [Testing](#testing) apply,
+  with `it.each` in place of `parametrize`. Keep decisions in modules without
+  DOM access that take `fetch` and storage as arguments, so tests pass fakes
+  (`src/auth.ts`).
 
 ## Testing
 
