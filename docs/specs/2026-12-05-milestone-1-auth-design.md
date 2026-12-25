@@ -84,7 +84,14 @@ adapter, no change to use cases or routes.
 |---|---|---|---|
 | | `localStorage` | Survives reloads; readable by any script, so an XSS bug lets an attacker steal a long-lived token; shared across tabs | Rejected |
 | | `httpOnly` cookie | Not readable by JS; needs CSRF handling; third-party cookie inside Telegram Web (see §3) | Rejected |
-| **✓** | In Telegram: **memory only**, re-sign-in from fresh `initData` on every launch. Dev login: **`sessionStorage`** | Nothing persistent to steal in the real client; per-tab dev sessions let one browser play alice and bob side by side | **Chosen** |
+| **✓** | In Telegram: **memory only**, re-sign-in from fresh `initData` on every launch. Dev login: **`sessionStorage`** | No session token in storage in the real client (raw `initData` is, see below); per-tab dev sessions let one browser play alice and bob side by side | **Chosen** |
+
+Our code stores nothing in Telegram, but Telegram's own script keeps the launch
+parameters, raw `initData` included, in that tab's `sessionStorage`. We accept
+that: any script on the page can read `window.Telegram.WebApp.initData` anyway,
+and the backend rejects `initData` older than 24 hours (§5.3). A reload reuses
+the same `initData` (from the URL hash or that stored copy); only a new launch
+brings a fresh one.
 
 Regardless of storage, the real defence is not having XSS: user-supplied text
 (display names now, game names later) is rendered with `textContent`, never
